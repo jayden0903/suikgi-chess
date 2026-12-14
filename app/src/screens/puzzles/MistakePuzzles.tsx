@@ -5,7 +5,8 @@ import { listPuzzles, recordPuzzle, type Puzzle } from '../../store/db';
 import { engine, isCancel } from '../../engine/stockfish';
 import { judgeMove } from '../../review/attempt';
 import { formatScore } from '../../review/winprob';
-import { formatLine, josa, sideName, uciToMove } from '../../chess/util';
+import { describeMove } from '../../review/purpose';
+import { formatLine, josa, settledLength, sideName, uciToMove } from '../../chess/util';
 import { play, playForSan } from '../../chess/sound';
 import { useNav } from '../../nav';
 import { TAG_INFO } from '../../review/types';
@@ -194,6 +195,25 @@ export default function MistakePuzzles() {
             <div className="best">
               <span className="best-tag">정답 라인</span>
               <div className="line">{formatLine(cur.fen, cur.line.slice(0, 6))}</div>
+              {(() => {
+                // 정답 첫 수가 하는 일
+                const c = new Chess(cur.fen);
+                const ucis: string[] = [];
+                for (const sn of cur.line.slice(0, 8)) {
+                  try {
+                    const m = c.move(sn);
+                    ucis.push(m.lan);
+                  } catch {
+                    break;
+                  }
+                }
+                const why = ucis.length ? describeMove(cur.fen, ucis, settledLength(cur.line)).text : '';
+                return why && !/더 좋은 자리/.test(why) ? (
+                  <p className="small muted" style={{ marginTop: 4 }}>
+                    {cur.bestSan}: {why}
+                  </p>
+                ) : null;
+              })()}
             </div>
           )}
           <div className="row wrap">

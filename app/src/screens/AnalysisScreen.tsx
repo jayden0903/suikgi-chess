@@ -4,7 +4,8 @@ import { Chess, type Color } from 'chess.js';
 import Board, { type Arrow } from '../chess/Board';
 import { engine, isCancel, type EngineLine } from '../engine/stockfish';
 import { formatScore } from '../review/winprob';
-import { pvToSan, tryMove, uciToMove } from '../chess/util';
+import { pvToSan, settledLength, tryMove, uciToMove } from '../chess/util';
+import { describeMove } from '../review/purpose';
 import { playForSan } from '../chess/sound';
 import { openingNameAt } from '../review/openings';
 import { useNav } from '../nav';
@@ -175,6 +176,18 @@ export default function AnalysisScreen({ active }: { active: boolean }) {
   }
 
   const best = lines[0];
+  // 엔진 1순위 수가 하는 일(첫 수가 바뀔 때만 다시 계산)
+  const bestKey = best ? fen + best.pv.slice(0, 6).join(' ') : '';
+  const bestWhy = useMemo(() => {
+    if (!best?.pv.length) return '';
+    try {
+      const t = describeMove(fen, best.pv, settledLength(pvToSan(fen, best.pv, 8)), best.score.mate && best.score.mate > 0 === (fen.split(' ')[1] === 'w') ? Math.abs(best.score.mate) : undefined).text;
+      return /더 좋은 자리/.test(t) ? '' : t;
+    } catch {
+      return '';
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bestKey]);
   const arrows: Arrow[] = best ? [{ ...uciToMove(best.uci), color: '#5fa040' }] : [];
   const opening = useMemo(() => {
     let name: string | null = null;
@@ -312,6 +325,11 @@ export default function AnalysisScreen({ active }: { active: boolean }) {
                             return el;
                           })}
                         </div>
+                        {li === 0 && bestWhy && (
+                          <p className="tiny muted an-why">
+                            {sans[0]}: {bestWhy}
+                          </p>
+                        )}
                       </div>
                     );
                   })}
