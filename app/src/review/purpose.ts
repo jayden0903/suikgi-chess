@@ -249,7 +249,11 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
   }
   if (gain >= 1) return '진행 끝에 물질을 얻어요';
   if ((m.piece === 'n' || m.piece === 'b') && m.from[1] === backRank && ply < 30) return `${josa(piece, '을를')} 전개해요`;
-  if (m.piece === 'p' && 'cdef'.includes(m.to[0]) && ply < 30) return '폰으로 중앙을 차지해요';
+  if (m.piece === 'p' && 'cdef'.includes(m.to[0]) && ply < 30) {
+    // d·e폰이 중앙 4칸(d4·e4·d5·e5)에 들어가면 '차지', 나머지(c·f폰 등)는 중앙을 받치는 수
+    const center = 'de'.includes(m.to[0]) && '45'.includes(m.to[1]);
+    return center ? '폰으로 중앙을 차지해요' : '폰으로 중앙을 받쳐요';
+  }
   if (m.piece === 'p' && passed(c, m.to as Square, me)) return '통과한 폰을 전진시켜요';
   if (m.piece === 'k') {
     let heavy = 0;
