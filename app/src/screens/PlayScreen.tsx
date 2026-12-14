@@ -6,6 +6,7 @@ import Avatar, { USER_AVATAR } from '../ui/Avatar';
 import { ClsIcon } from '../ui/widgets';
 import { IconBulb, IconClose, IconFlag, IconFlip, IconUndo } from '../ui/icons';
 import { BOTS, getBot, type Bot } from '../engine/bots';
+import { maiaPolicy, type MaiaLevel } from '../engine/maiaRunner';
 import { engine } from '../engine/stockfish';
 import { updateSettings, useSettings } from '../store/settings';
 import { useNav } from '../nav';
@@ -245,6 +246,12 @@ function SetupView({ onStart }: { onStart: ReturnType<typeof useBotGame>['start'
   const [timeKey, setTimeKey] = useState(TIME_CONTROLS.some((t) => t.key === s.lastTime) ? s.lastTime : 'none');
   const [coach, setCoach] = useState(s.coachMode);
   const startFen = useMemo(() => new Chess().fen(), []);
+  // 고른 봇의 신경망을 미리 받아 둠(첫 수에서 기다리지 않게). 실패해도 대국 때 다시 시도
+  useEffect(() => {
+    if (bot.cfg.kind !== 'maia') return;
+    const t = setTimeout(() => void maiaPolicy((bot.cfg as { net: MaiaLevel }).net, [startFen]).catch(() => {}), 300);
+    return () => clearTimeout(t);
+  }, [bot, startFen]);
 
   function start() {
     const userColor: Color = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
