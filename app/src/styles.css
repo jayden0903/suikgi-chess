@@ -2193,3 +2193,39 @@ a.btn {
     bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px);
   }
 }
+
+/* ---------- 퍼즐 러시 ---------- */
+.rush-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+}
+.rush-top > div {
+  display: grid;
+  gap: 2px;
+}
+.rush-clock,
+.rush-score {
+  font-size: 26px;
+}
+.rush-clock.low {
+  color: #e0574f;
+}
+.rush-strikes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rush-strikes i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--panel2);
+  box-shadow: inset 0 0 0 2px #4a4742;
+}
+.rush-strikes i.x {
+  background: #d7413b;
+  box-shadow: none;
+}

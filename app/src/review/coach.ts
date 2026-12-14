@@ -284,7 +284,7 @@ export function buildLessons(moves: MoveReview[], user: Color, side: SideSummary
   if (side.phase.endgame !== null && side.phase.endgame < 70)
     add(60, {
       title: '엔드게임 기술',
-      body: `엔드게임 정확도가 ${side.phase.endgame.toFixed(0)}%였습니다. 엔드게임에서는 킹을 적극적으로 중앙으로 쓰고, 통과한 폰은 밀고, 룩은 폰 뒤에 두세요. 학습 탭의 엔드게임 강의를 추천해요.`,
+      body: `엔드게임 정확도가 ${side.phase.endgame.toFixed(0)}%였습니다. 엔드게임에서는 킹을 중앙으로 끌고 나와 적극적으로 쓰고, 통과한 폰은 밀고, 룩은 통과한 폰 뒤에 두세요. 학습 탭의 엔드게임 강의를 추천해요.`,
       plies: mine.filter((m) => m.phase === 'endgame' && BAD_CLS.includes(m.cls)).map((m) => m.ply),
       action: 'bot',
     });

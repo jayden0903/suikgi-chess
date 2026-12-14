@@ -82,3 +82,24 @@ describe('퍼즐 레이팅', () => {
     expect(s.history.map((h) => h.ok)).toEqual([true, false]);
   });
 });
+
+describe('퍼즐 러시', async () => {
+  const { pickRush, rushTarget } = await import('../src/screens/puzzles/PuzzleRush');
+  const mk = (id: string, rating: number): import('../src/tactics/tactics').Tactic => ({ id, fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2', 'a2a3'], rating, themes: [] });
+  const pool = Array.from({ length: 300 }, (_, i) => mk('p' + i, 400 + i * 8));
+  it('뒤로 갈수록 어려워지고, 쓴 문제는 다시 안 나옴', () => {
+    expect(rushTarget(0)).toBeLessThan(rushTarget(10));
+    const used = new Set<string>();
+    let prev = 0;
+    for (let n = 0; n < 20; n++) {
+      const p = pickRush(pool, n, used, () => 0.5)!;
+      expect(used.has(p.id)).toBe(false);
+      used.add(p.id);
+      expect(Math.abs(p.rating - rushTarget(n))).toBeLessThanOrEqual(150);
+      if (n % 5 === 4) {
+        expect(p.rating).toBeGreaterThan(prev);
+        prev = p.rating;
+      }
+    }
+  });
+});

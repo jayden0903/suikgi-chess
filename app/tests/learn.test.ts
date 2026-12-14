@@ -67,7 +67,8 @@ describe('강의 콘텐츠', () => {
               const w = winFor(await scoreAfter(fen, a), mover);
               // 초보자에게 흔한 정상 방어(예: 스콜라스 메이트 방어 …Qf6)는 6%까지 허용
               const tol = l.id === 'principles' ? 0.06 : 0.05;
-              expect(wBest - w, `${a}의 승률 손실(엔진 최선 ${best.uci})`).toBeLessThanOrEqual(tol);
+              // 둘 다 확실히 이기는 수면(예: 대칭인 킹 이동) 작은 평가 차이는 무시
+              if (!(wBest >= 0.9 && w >= 0.85)) expect(wBest - w, `${a}의 승률 손실(엔진 최선 ${best.uci})`).toBeLessThanOrEqual(tol);
             }
           }
         }

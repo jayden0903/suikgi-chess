@@ -16,7 +16,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     id: 'italian',
     name: '이탈리안 게임 (지우오코 피아니시모)',
     side: 'w',
-    eco: 'C50',
+    eco: 'C54',
     line: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 a4',
     ideas: [
       '비숍이 c4에서 흑의 약한 f7을 노립니다.',
@@ -28,7 +28,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     id: 'ruy',
     name: '루이 로페즈 (클로즈드)',
     side: 'w',
-    eco: 'C84',
+    eco: 'C92',
     line: 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3',
     ideas: [
       'Bb5는 e5 폰을 지키는 c6 나이트에 압박을 줍니다.',
@@ -40,7 +40,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     id: 'qgd-w',
     name: '퀸즈 갬빗 (거절 변화)',
     side: 'w',
-    eco: 'D55',
+    eco: 'D56',
     line: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4',
     ideas: [
       'c4로 흑의 d5 폰을 흔들어 중앙을 차지하려는 갬빗입니다.',
@@ -107,7 +107,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     ideas: [
       '프렌치와 달리 c8 비숍을 폰 사슬 밖(f5)으로 먼저 꺼냅니다.',
       '구조가 매우 단단해 실수가 적고, 엔드게임에서 강해요.',
-      'h4–h5로 쫓아오는 비숍은 h7로 물러나 나중에 교환합니다.',
+      '백이 h4–h5로 비숍을 쫓으면 h7로 물러났다가 나중에 Bd3와 교환합니다.',
     ],
   },
   {
@@ -140,7 +140,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     id: 'slav',
     name: '슬라브 디펜스',
     side: 'b',
-    eco: 'D17',
+    eco: 'D19',
     line: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O O-O',
     ideas: [
       '…c6로 d5를 지켜 c8 비숍의 길을 막지 않습니다.',
@@ -164,7 +164,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     id: 'nimzo',
     name: '님조 인디언 디펜스',
     side: 'b',
-    eco: 'E46',
+    eco: 'E56',
     line: 'd4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6',
     ideas: [
       '…Bb4로 c3 나이트를 핀해서 백의 e4 진출을 막습니다.',
@@ -231,7 +231,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     eco: 'C42',
     line: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4',
     ideas: [
-      '2…Nf6로 맞대칭 반격을 하는, 매우 단단한 수비예요.',
+      '2…Nf6로 똑같이 맞서며 e4를 반격하는, 매우 단단한 수비예요.',
       '주의: 3.Nxe5 뒤 바로 …Nxe4는 함정이 있어요. 먼저 …d6로 나이트를 쫓아내세요.',
       '…Nb4로 d3 비숍을 노려 백의 공격 기물을 교환하는 것이 핵심 아이디어예요.',
     ],
@@ -252,7 +252,7 @@ export const STUDY_OPENINGS: StudyOpening[] = [
     id: 'dutch',
     name: '더치 디펜스 (레닌그라드)',
     side: 'b',
-    eco: 'A88',
+    eco: 'A87',
     line: 'd4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6 Nc3 Qe8',
     ideas: [
       '1…f5로 e4 칸을 지배하는, 1.d4에 대한 공격적인 수비예요.',
