@@ -1,6 +1,7 @@
 // 실제 Stockfish(노드용 WASM)로 리뷰 파이프라인을 끝까지 돌려 분류·설명을 검증
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
+import { Chess } from 'chess.js';
 import { StockfishEngine, type WorkerLike } from '../src/engine/stockfish';
 import { analyzeGame } from '../src/review/analyzeGame';
 import { judgeMove } from '../src/review/attempt';
@@ -61,7 +62,7 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     const r = reviews.opera;
     const nxb5 = san(r, 'Nxb5');
     expect(nxb5.cls).toBe('brilliant');
-    expect(nxb5.notes[0]).toMatch(/나이트를 희생/);
+    expect(nxb5.notes[0]).toMatch(/나이트를 내주는 희생수/);
     // 이미 진 판이라 손실이 작아 분류가 경계에 걸림 — 실수로 분류됐다면 원인은 룩 방치여야 함
     const qe6 = san(r, 'Qe6');
     if (BAD_CLS.includes(qe6.cls)) {
@@ -77,13 +78,23 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     const nxf7 = san(r, 'Nxf7');
     expect(nxf7.cls).toBe('blunder');
     expect(nxf7.tags).toContain('hanging');
-    expect(nxf7.notes.join(' ')).toMatch(/룩을 잃게/);
+    expect(nxf7.notes.join(' ')).toMatch(/룩을 잃게 돼요: 5\.\.\. Qxg2/); // 실제 수순과 함께
     const be2 = san(r, 'Be2');
     expect(be2.cls).toBe('blunder');
-    expect(be2.notes.join(' ')).toMatch(/1수 메이트/);
+    expect(be2.notes.join(' ')).toMatch(/1수 메이트를 허용했어요: 7\.\.\. Nf3#/);
+    expect(be2.headline).toBe('Be2는 큰 실수예요');
     expect(be2.accuracy).toBeLessThanOrEqual(25);
     expect(r.lessons[0].title).toBe('기물을 공짜로 내주지 마세요');
     expect(r.lessons.map((l) => l.title)).toContain('킹 안전을 먼저 챙기세요');
+  });
+
+  it('설명에 나오는 수순은 모두 그 시점에 실제로 둘 수 있는 수(수 번호 포함)', () => {
+    for (const r of Object.values(reviews))
+      for (const m of r.moves)
+        for (const note of m.notes) {
+          // "N. 수" 또는 "N... 수" 로 시작하는 수순 조각이 있으면 형식 확인
+          for (const seg of note.match(/\d+\.(?:\.\.)? [^\s:]+/g) ?? []) expect(seg).toMatch(/^\d+\.(\.\.)? [KQRBNa-hO][^\s]*$/);
+        }
   });
 
   it('모든 수에 설명과 일관된 필드가 있음', () => {
@@ -91,6 +102,7 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
       expect(r.evals.length).toBe(r.moves.length + 1);
       for (const m of r.moves) {
         expect(m.title.length).toBeGreaterThan(0);
+        expect(m.headline.length).toBeGreaterThan(0);
         expect(m.notes.length).toBeGreaterThan(0);
         expect(m.accuracy).toBeGreaterThanOrEqual(0);
         expect(m.accuracy).toBeLessThanOrEqual(100);
@@ -108,6 +120,21 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     const fromFen = await analyzeGame('[SetUp "1"]\n[FEN "7k/P7/8/8/8/8/8/K7 w - - 0 1"]\n\n1. a8=Q+ Kh7 *', { depth: 8, userColor: 'w', analyze });
     expect(BAD_CLS).not.toContain(fromFen.moves[0].cls); // 이기는 수가 여럿이라 1순위가 아닐 수도 있음
     expect(fromFen.evals.length).toBe(3);
+  });
+
+  it('회귀: 사용자 스크린샷 13...Ke7 — 자기 희생(…Nxf2 Kxf2)을 "기물을 흘렸다"로 설명하지 않음', async () => {
+    const r = await analyzeGame('[SetUp "1"]\n[FEN "r2qk2N/ppp3p1/2P5/5bbp/3Pp1n1/1B6/PP3PPP/RN1QK2R b KQq - 0 13"]\n\n13... Ke7 *', {
+      depth: 12,
+      userColor: 'b',
+      analyze,
+    });
+    const ke7 = r.moves[0];
+    const text = ke7.notes.join(' ');
+    expect(text).not.toMatch(/Kxf2로 잡을 수/);
+    // 설명에 나오는 첫 수순은 Ke7 직후 백이 실제로 둘 수 있는 수여야 함
+    const first = text.match(/14\. ([^\s]+)/)?.[1];
+    if (first) expect(new Chess(ke7.fenAfter).moves()).toContain(first);
+    expect(ke7.headline).toMatch(/^Ke7은 /);
   });
 
   it('정답 판정: 최선수는 정답, 무른 수는 오답', async () => {

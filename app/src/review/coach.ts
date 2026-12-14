@@ -1,89 +1,94 @@
 // 규칙 기반 한국어 코치: 수별 설명, 게임 요약, 배울 점.
 import type { Color, PieceSymbol } from 'chess.js';
-import { PIECE_KO, josa, moveLabel, sideName } from '../chess/util';
-import { formatScore } from './winprob';
+import { PIECE_KO, formatLine, josa, moveLabel, sideName } from '../chess/util';
 import { CLS_INFO, TAG_INFO, BAD_CLS, type Lesson, type MoveReview, type SideSummary, type Tag } from './types';
 
 export interface ExplainExtra {
   mateIn?: number; // 놓친 메이트 수
   allowedMateIn?: number; // 허용한 메이트 수
-  lostPiece?: { piece: PieceSymbol; san: string };
+  lostPiece?: { piece: PieceSymbol; san: string; ply?: number };
   winPiece?: { piece: PieceSymbol; san: string };
   forkPieces?: PieceSymbol[];
   sacPiece?: PieceSymbol;
   opening?: string | null;
 }
 
-export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; notes: string[] } {
-  const info = CLS_INFO[m.cls];
-  const title = `${moveLabel(m.fenBefore, m.san)} — ${info.ko}${info.sym ? ' ' + info.sym : ''}`;
+const HEADLINE: Record<MoveReview['cls'], (san: string) => string> = {
+  book: (s) => `${s}: 정석 수예요`,
+  brilliant: (s) => `${josa(s, '은는')} 묘수예요!`,
+  great: (s) => `${josa(s, '은는')} 좋은 발견이에요!`,
+  best: (s) => `${josa(s, '은는')} 최선수예요`,
+  excellent: (s) => `${josa(s, '은는')} 훌륭한 수예요`,
+  good: (s) => `${josa(s, '은는')} 괜찮은 수예요`,
+  inaccuracy: (s) => `${josa(s, '은는')} 조금 부정확해요`,
+  mistake: (s) => `${josa(s, '은는')} 실수예요`,
+  miss: (s) => `${josa(s, '은는')} 기회를 놓친 수예요`,
+  blunder: (s) => `${josa(s, '은는')} 큰 실수예요`,
+};
+
+export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; headline: string; notes: string[] } {
+  const title = `${moveLabel(m.fenBefore, m.san)} — ${CLS_INFO[m.cls].ko}`;
+  const headline = HEADLINE[m.cls](m.san);
   const notes: string[] = [];
   const best = m.bestSan ?? '';
   switch (m.cls) {
     case 'book':
-      notes.push(`정석 수입니다${x.opening ? ` (${x.opening})` : ''}. 오프닝 이론대로 두고 있어요.`);
+      notes.push(`알려진 오프닝 수순이에요${x.opening ? ` (${x.opening})` : ''}.`);
       break;
     case 'brilliant':
-      notes.push(
-        `${josa(PIECE_KO[x.sacPiece ?? 'n'], '을를')} 희생하는 묘수! 물질은 내주지만 엔진 평가상 오히려 형세가 좋아집니다.`,
-      );
-      if (m.replyLine.length) notes.push(`예상 진행: ${m.replyLine.slice(0, 5).join(' ')}`);
+      notes.push(`${josa(PIECE_KO[x.sacPiece ?? 'n'], '을를')} 내주는 희생수예요. 물질은 손해지만 엔진 평가로는 오히려 형세가 좋아져요.`);
+      if (m.replyLine.length) notes.push(`예상 진행: ${formatLine(m.fenAfter, m.replyLine.slice(0, 5))}`);
       break;
     case 'great':
-      notes.push('좋은 발견! 이 포지션에서 형세를 지키는 거의 유일한 수를 찾았어요.');
-      if (m.secondSan && m.secondScore)
-        notes.push(`다른 수(예: ${m.secondSan})를 뒀다면 평가가 ${formatScore(m.secondScore)}까지 떨어졌을 거예요.`);
+      notes.push('이 장면에서 형세를 지키는 거의 유일한 수를 찾았어요.');
+      if (m.secondSan) notes.push(`다른 수(예: ${m.secondSan})였다면 승률이 크게 떨어졌을 거예요.`);
       break;
     case 'best':
-      if (m.san.includes('#')) notes.push('체크메이트! 게임을 끝내는 수입니다.');
-      else if (x.mateIn) notes.push(`${x.mateIn}수 메이트로 이어지는 최선수입니다.`);
-      else if (m.san.includes('x')) notes.push('엔진 최선수입니다. 정확한 잡기예요.');
-      else notes.push('엔진이 고른 최선수입니다.');
+      if (m.san.includes('#')) notes.push('체크메이트로 게임을 끝냈어요.');
+      else if (x.mateIn) notes.push(`${x.mateIn}수 메이트로 이어지는 수예요.`);
+      else notes.push('엔진이 고른 1순위 수예요.');
       break;
     case 'excellent':
-      notes.push(`최선에 아주 가까운 수입니다. 엔진은 ${josa(best, '을를')} 근소하게 더 선호합니다.`);
+      notes.push(`최선과 거의 같은 수예요. 엔진은 ${josa(best, '을를')} 근소하게 더 선호해요.`);
       break;
     case 'good':
-      notes.push(`무난한 수지만 ${josa(best, '이가')} 조금 더 좋았습니다.`);
+      notes.push(`나쁘지 않지만 ${josa(best, '이가')} 조금 더 정확했어요.`);
       break;
     default:
       notes.push(...badNotes(m, x));
   }
-  return { title, notes };
+  return { title, headline, notes };
 }
 
 function badNotes(m: MoveReview, x: ExplainExtra): string[] {
   const out: string[] = [];
   const best = m.bestSan ?? '';
   const t = new Set<Tag>(m.tags);
-  if (t.has('missedPunish')) out.push('상대가 직전에 실수했는데, 그 기회를 살리지 못했습니다.');
-  if (t.has('allowedMate') && x.allowedMateIn)
-    out.push(
-      `이 수 이후 상대에게 ${x.allowedMateIn}수 메이트가 생겼습니다${
-        m.replyLine.length ? ` (${m.replyLine.slice(0, Math.min(5, x.allowedMateIn * 2 - 1)).join(' ')})` : ''
-      }.`,
-    );
-  if (t.has('missedMate') && x.mateIn)
-    out.push(`${josa(best, '으로로')} 시작하는 ${x.mateIn}수 메이트가 있었습니다.`);
-  if (t.has('hanging') && x.lostPiece)
-    out.push(
-      `${josa(PIECE_KO[x.lostPiece.piece], '을를')} 잃게 됩니다. 상대는 ${josa(x.lostPiece.san, '으로로')} 잡을 수 있어요.`,
-    );
+  if (t.has('missedPunish')) out.push('상대가 직전에 실수했는데 그 기회를 살리지 못했어요.');
+  if (t.has('allowedMate') && x.allowedMateIn) {
+    const line = m.replyLine.slice(0, Math.min(7, x.allowedMateIn * 2 - 1));
+    out.push(`상대에게 ${x.allowedMateIn}수 메이트를 허용했어요${line.length ? `: ${formatLine(m.fenAfter, line)}` : '.'}`);
+  }
+  if (t.has('missedMate') && x.mateIn) {
+    const line = m.bestLine.slice(0, Math.min(7, x.mateIn * 2 - 1));
+    out.push(`${x.mateIn}수 메이트가 있었어요: ${formatLine(m.fenBefore, line)}`);
+  }
+  if (t.has('hanging') && x.lostPiece) {
+    const lp = x.lostPiece;
+    if (!lp.ply || lp.ply <= 1)
+      out.push(`${josa(PIECE_KO[lp.piece], '이가')} 무방비가 됐어요. 상대가 바로 ${josa(moveLabel(m.fenAfter, lp.san), '으로로')} 잡을 수 있어요.`);
+    else out.push(`${josa(PIECE_KO[lp.piece], '을를')} 잃게 돼요: ${formatLine(m.fenAfter, m.replyLine.slice(0, lp.ply))}`);
+  }
   if (t.has('missedFork') && x.forkPieces?.length)
     out.push(
-      `${josa(best, '이가')} ${josa(x.forkPieces.map((p) => PIECE_KO[p]).join('·'), '을를')}${
-        x.forkPieces.length > 1 ? ' 동시에' : ''
-      } 공격하는 포크였습니다.`,
+      `${josa(best, '이가')} ${josa(x.forkPieces.map((p) => PIECE_KO[p]).join('·'), '을를')}${x.forkPieces.length > 1 ? ' 동시에' : ''} 공격하는 포크였어요.`,
     );
-  else if (t.has('missedWin') && x.winPiece)
-    out.push(`${josa(best, '으로로')} ${josa(PIECE_KO[x.winPiece.piece], '을를')} 얻을 수 있었습니다.`);
+  else if (t.has('missedWin') && x.winPiece) out.push(`${josa(best, '으로로')} ${josa(PIECE_KO[x.winPiece.piece], '을를')} 얻을 수 있었어요.`);
   for (const tag of ['earlyQueen', 'kingWalk', 'fPawn'] as Tag[]) if (t.has(tag)) out.push(TAG_INFO[tag].tip);
-  if (out.length === 0 || t.has('positional')) {
-    out.push(
-      `평가가 ${formatScore(m.evalBefore)} → ${josa(formatScore(m.evalAfter), '으로로')} ${sideName(
-        m.color,
-      )}에게 불리해졌습니다. ${josa(best, '이가')} 더 나은 수였습니다.`,
-    );
+  // 구체적 원인을 못 찾았으면 상대의 좋은 응수를 보여줌(항상 사실인 정보)
+  if (!out.some((s) => !s.startsWith('상대가 직전에'))) {
+    if (m.replyLine.length) out.push(`이 수 뒤 상대의 좋은 응수: ${formatLine(m.fenAfter, m.replyLine.slice(0, 3))}`);
+    else out.push(`${josa(best, '이가')} 더 나은 수였어요.`);
   }
   return out;
 }

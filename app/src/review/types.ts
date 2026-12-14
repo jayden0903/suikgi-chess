@@ -70,7 +70,7 @@ export const TAG_INFO: Record<Tag, { ko: string; tip: string }> = {
     tip: '상대가 이상한 수를 두면 "왜 그 수를 뒀지? 무엇이 약해졌지?"를 먼저 물어보세요.',
   },
   earlyQueen: { ko: '퀸 조기 출격', tip: '오프닝에서는 나이트·비숍을 먼저 전개하고 퀸은 나중에 꺼내세요.' },
-  kingWalk: { ko: '킹 이동', tip: '오프닝에서 킹을 움직이면 캐슬링을 못 합니다. 빨리 캐슬링하세요.' },
+  kingWalk: { ko: '킹 이동', tip: '캐슬링 전에 킹을 움직이면 캐슬링을 할 수 없어요. 킹은 캐슬링으로 일찍 안전한 곳에 두세요.' },
   fPawn: { ko: 'f폰 조기 전진', tip: 'f폰은 킹을 지키는 폰입니다. 오프닝에서 함부로 밀면 대각선이 열립니다.' },
   positional: { ko: '형세 판단', tip: '활동성이 낮은 기물을 찾아 좋은 칸으로 옮기는 계획을 세우세요.' },
 };
@@ -101,6 +101,7 @@ export interface MoveReview {
   phase: Phase;
   tags: Tag[];
   title: string;
+  headline: string;
   notes: string[];
 }
 

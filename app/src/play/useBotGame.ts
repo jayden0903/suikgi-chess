@@ -33,6 +33,8 @@ export interface GameConfig {
   userColor: Color;
   time: TimeControl;
   coach: boolean;
+  /** 특정 장면에서 시작(리뷰의 "이 장면부터 두기") */
+  startFen?: string;
 }
 
 export interface Over {
@@ -238,7 +240,7 @@ export function useBotGame(active: boolean) {
       engine.cancel(COACH_TAG);
       cfg.current = c;
       gameId.current = newId();
-      game.current = new Chess();
+      game.current = c.startFen ? new Chess(c.startFen) : new Chess();
       cache.current.clear();
       setConfig(c);
       setOver(null);
@@ -251,7 +253,7 @@ export function useBotGame(active: boolean) {
       sync();
       setPhaseBoth('playing');
       unlockAudio();
-      if (c.userColor === 'b') void botTurn();
+      if (game.current.turn() !== c.userColor) void botTurn();
       else quick(game.current.fen()).catch(() => {});
     },
     [sync, botTurn, quick],

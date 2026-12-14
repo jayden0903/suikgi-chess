@@ -13,9 +13,9 @@ import { getGame, getReview, saveReview, type GameRecord } from '../../store/db'
 import { DEPTH_VALUE, useSettings } from '../../store/settings';
 import { useNav } from '../../nav';
 import { EvalBar, EvalGraph, Progress } from '../../ui/widgets';
-import { IconFirst, IconFlip, IconLast, IconNext, IconPrev } from '../../ui/icons';
+import { IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlayFill, IconPrev } from '../../ui/icons';
 import Summary from './Summary';
-import MovesPanel from './MovesPanel';
+import MovesPanel, { MoveStrip } from './MovesPanel';
 
 const REVIEW_TAG = 'review';
 const RETRY_TAG = 'retry';
@@ -38,6 +38,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   const [view, setView] = useState<'summary' | 'moves'>(initialPly ? 'moves' : 'summary');
   const [mode, setMode] = useState<Mode>({ kind: 'normal' });
   const [orientation, setOrientation] = useState<Color>('w');
+  const [autoplay, setAutoplay] = useState(false);
   const alive = useRef(true);
   const runId = useRef(0); // 분석 실행마다 증가 → 이전 실행의 결과는 버림
   const retryToken = useRef(0);
@@ -117,6 +118,22 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     [n, ply, parsed],
   );
 
+  // 자동 재생: 1.2초마다 한 수씩, 끝에서 멈춤
+  useEffect(() => {
+    if (!autoplay) return;
+    if (ply >= n) {
+      setAutoplay(false);
+      return;
+    }
+    const t = setTimeout(() => go(ply + 1), ply === 0 ? 400 : 1200);
+    return () => clearTimeout(t);
+  }, [autoplay, ply, n, go]);
+  const toggleAutoplay = () => {
+    if (!autoplay && ply >= n) go(0);
+    setView('moves');
+    setAutoplay((a) => !a);
+  };
+
   const lineData = useMemo(() => {
     if (!move?.bestLine.length) return null;
     const c = new Chess(move.fenBefore);
@@ -172,6 +189,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
 
   async function onRetryMove(uci: string) {
     if (!move) return;
+    setAutoplay(false);
     const token = ++retryToken.current;
     setMode({ kind: 'retry', checking: true });
     try {
@@ -254,109 +272,130 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   const top: Color = orientation === 'w' ? 'b' : 'w';
   const nameOf = (c: Color) => (c === 'w' ? rec.white : rec.black);
   const accOf = (c: Color) => (review ? (c === 'w' ? review.white : review.black).accuracy.toFixed(1) : null);
+  const showMoves = () => {
+    setView('moves');
+    if (ply === 0 && review) go(review.keyMoments[0] ?? 1);
+  };
+  const playFromHere = (m: MoveReview) => nav.go('play', { fen: m.fenBefore, color: m.color });
+
+  const controls = (
+    <div className="rv-controls">
+      <button className="btn" onClick={() => go(0)} aria-label="처음">
+        <IconFirst />
+      </button>
+      <button className="btn" onClick={() => go(ply - 1)} aria-label="이전 수">
+        <IconPrev />
+      </button>
+      <button className={'btn play' + (autoplay ? ' on' : '')} onClick={toggleAutoplay} aria-label={autoplay ? '자동 재생 멈춤' : '자동 재생'}>
+        {autoplay ? <IconPause /> : <IconPlayFill />}
+      </button>
+      <button className="btn" onClick={() => go(ply + 1)} aria-label="다음 수">
+        <IconNext />
+      </button>
+      <button className="btn" onClick={() => go(n)} aria-label="마지막">
+        <IconLast />
+      </button>
+    </div>
+  );
 
   return (
-    <div className="game has-evalbar">
-      <div className="board-col">
-        <div className="player">
-          <span className={'side-dot ' + top} />
-          <span className="player-name">{nameOf(top)}</span>
-          {accOf(top) && <span className="acc-chip">{accOf(top)}</span>}
+    <div className="review-page">
+      <header className="rv-head">
+        <button className="icon-btn" onClick={() => nav.go('review', { gameId: null })} aria-label="게임 목록">
+          <IconPrev size={22} />
+        </button>
+        <div className="rv-title">
+          <b>
+            {rec.white} <span className="muted">vs</span> {rec.black}
+          </b>
+          <span className="muted tiny">
+            {review?.opening ?? (progress ? '분석 중…' : '')}
+            {rec.result !== '*' ? ` · ${rec.result}` : ''}
+          </span>
         </div>
-        <div className="board-area">
-          <EvalBar score={curEval} orientation={orientation} />
-          <Board
-            fen={fen}
-            orientation={orientation}
-            interactive={interactive}
-            moveColor={move?.color}
-            lastMove={lastMove}
-            arrows={arrows}
-            badge={badge}
-            animate={animate}
-            onMove={onRetryMove}
-          />
-        </div>
-        <div className="player">
-          <span className={'side-dot ' + orientation} />
-          <span className="player-name">{nameOf(orientation)}</span>
-          {accOf(orientation) && <span className="acc-chip">{accOf(orientation)}</span>}
-        </div>
-        <div className="navbar">
-          <button className="btn" onClick={() => go(0)} aria-label="처음">
-            <IconFirst />
-          </button>
-          <button className="btn" onClick={() => go(ply - 1)} aria-label="이전 수">
-            <IconPrev />
-          </button>
-          <button className="btn primary" onClick={() => go(ply + 1)} aria-label="다음 수">
-            <IconNext />
-          </button>
-          <button className="btn" onClick={() => go(n)} aria-label="마지막">
-            <IconLast />
-          </button>
-          <button className="btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="보드 뒤집기">
-            <IconFlip />
-          </button>
-        </div>
-      </div>
-
-      <aside className="side">
-        {progress && (
-          <div className="card">
-            <div className="row between">
-              <b>엔진 분석 중…</b>
-              <span className="muted small num">
-                {progress.done}/{progress.total} · 깊이 {DEPTH_VALUE[settings.depth]}
-              </span>
-            </div>
-            <Progress value={progress.done / Math.max(1, progress.total)} />
-            <p className="muted tiny">이 기기에서 분석해요. 다른 탭으로 가면 멈춰요.</p>
+        {review && (
+          <div className="seg">
+            <button className={view === 'summary' ? 'on' : ''} onClick={() => setView('summary')}>
+              리포트
+            </button>
+            <button className={view === 'moves' ? 'on' : ''} onClick={showMoves}>
+              수별
+            </button>
           </div>
         )}
-        {error && <div className="error">{error}</div>}
-        {review && (
-          <>
-            <div className="seg full">
-              <button className={view === 'summary' ? 'on' : ''} onClick={() => setView('summary')}>
-                요약 리포트
-              </button>
-              <button
-                className={view === 'moves' ? 'on' : ''}
-                onClick={() => {
-                  setView('moves');
-                  if (ply === 0) go(review.keyMoments[0] ?? 1);
-                }}
-              >
-                수별 리뷰
-              </button>
-            </div>
-            <EvalGraph
-              evals={review.evals}
-              cur={ply}
-              marks={marks}
-              onPick={(p) => {
-                if (p !== ply) go(p);
-                setView('moves');
-              }}
+        <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="보드 뒤집기">
+          <IconFlip size={20} />
+        </button>
+      </header>
+
+      <div className="game has-evalbar">
+        <div className="board-col">
+          <div className="player slim">
+            <span className={'side-dot ' + top} />
+            <span className="player-name">{nameOf(top)}</span>
+            {accOf(top) && <span className="acc-chip">{accOf(top)}</span>}
+          </div>
+          <div className="board-area">
+            <EvalBar score={curEval} orientation={orientation} />
+            <Board
+              fen={fen}
+              orientation={orientation}
+              interactive={interactive}
+              moveColor={move?.color}
+              lastMove={lastMove}
+              arrows={arrows}
+              badge={badge}
+              animate={animate}
+              onMove={onRetryMove}
             />
-            {view === 'summary' ? (
-              <Summary
-                rec={rec}
-                review={review}
-                onJump={(p) => {
-                  go(p);
-                  setView('moves');
-                }}
-                onChangeUser={changeUserColor}
-                onReanalyze={(d) => {
-                  engine.cancel(REVIEW_TAG);
-                  setReview(null);
-                  void runAnalysis(rec, d);
-                }}
-                onPlay={() => nav.go('play')}
-                onPuzzles={() => nav.go('puzzles')}
-              />
+          </div>
+          <div className="player slim">
+            <span className={'side-dot ' + orientation} />
+            <span className="player-name">{nameOf(orientation)}</span>
+            {accOf(orientation) && <span className="acc-chip">{accOf(orientation)}</span>}
+          </div>
+          {review && <MoveStrip review={review} ply={ply} go={go} />}
+          <div className="desk-only">{controls}</div>
+        </div>
+
+        <aside className="side">
+          {progress && (
+            <div className="card">
+              <div className="row between">
+                <b>엔진 분석 중…</b>
+                <span className="muted small num">
+                  {progress.done}/{progress.total} · 깊이 {DEPTH_VALUE[settings.depth]}
+                </span>
+              </div>
+              <Progress value={progress.done / Math.max(1, progress.total)} />
+              <p className="muted tiny">이 기기에서 분석해요. 다른 탭으로 가면 멈춰요.</p>
+            </div>
+          )}
+          {error && <div className="error">{error}</div>}
+          {review &&
+            (view === 'summary' ? (
+              <>
+                <button className="btn primary big" onClick={showMoves}>
+                  <IconPlayFill size={18} /> 수별 리뷰 시작
+                </button>
+                <EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => (p !== ply && go(p), setView('moves'))} />
+                <Summary
+                  rec={rec}
+                  review={review}
+                  onJump={(p) => {
+                    go(p);
+                    setView('moves');
+                  }}
+                  onChangeUser={changeUserColor}
+                  onReanalyze={(d) => {
+                    engine.cancel(REVIEW_TAG);
+                    setReview(null);
+                    void runAnalysis(rec, d);
+                  }}
+                  onPlay={() => nav.go('play')}
+                  onPuzzles={() => nav.go('puzzles')}
+                />
+              </>
             ) : (
               <MovesPanel
                 review={review}
@@ -368,11 +407,13 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
                 go={go}
                 nextBad={nextBad}
                 nextKey={nextKey}
+                onPlayFrom={playFromHere}
+                graph={<EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => p !== ply && go(p)} />}
               />
-            )}
-          </>
-        )}
-      </aside>
+            ))}
+        </aside>
+      </div>
+      <div className="mob-only rv-dock">{controls}</div>
     </div>
   );
 }

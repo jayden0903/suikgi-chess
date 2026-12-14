@@ -1,11 +1,34 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { BAD_CLS, CLS_INFO, type GameReview, type MoveReview } from '../../review/types';
-import { formatScore } from '../../review/winprob';
-import { formatLine, sideName } from '../../chess/util';
+import { moveLabel, sideName } from '../../chess/util';
 import { ClsIcon } from '../../ui/widgets';
 import Avatar, { COACH_AVATAR } from '../../ui/Avatar';
-import { IconArrow, IconClose, IconLine, IconNext, IconPrev, IconRetry } from '../../ui/icons';
+import { IconArrow, IconClose, IconLine, IconNext, IconPlay, IconPrev, IconRetry } from '../../ui/icons';
 import type { Mode } from './ReviewGame';
+
+const pct = (w: number) => `${Math.round(w * 100)}%`;
+
+/** 가로로 넘기는 수 띠(모바일) — 현재 수가 가운데로 오도록 스크롤 */
+export function MoveStrip({ review, ply, go }: { review: GameReview; ply: number; go: (p: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = ref.current;
+    const el = box?.querySelector('.ms-mv.cur') as HTMLElement | null;
+    if (box && el) box.scrollTo({ left: el.offsetLeft - box.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
+    else if (box && ply === 0) box.scrollTo({ left: 0 });
+  }, [ply]);
+  return (
+    <div className="move-strip mob-only" ref={ref}>
+      {review.moves.map((m) => (
+        <button key={m.ply} className={'ms-mv' + (m.ply === ply ? ' cur' : '')} onClick={() => go(m.ply)}>
+          {m.color === 'w' && <span className="ms-no">{Math.ceil(m.ply / 2)}.</span>}
+          {!['good', 'excellent', 'best'].includes(m.cls) && <ClsIcon cls={m.cls} size={15} />}
+          {m.san}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function MovesPanel(p: {
   review: GameReview;
@@ -17,14 +40,16 @@ export default function MovesPanel(p: {
   go: (ply: number) => void;
   nextBad?: number;
   nextKey?: number;
+  onPlayFrom: (m: MoveReview) => void;
+  graph: ReactNode;
 }) {
   const { review, ply, mode } = p;
   const m = ply > 0 ? review.moves[ply - 1] : null;
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = listRef.current?.querySelector('.mv.cur') as HTMLElement | null;
-    if (el && listRef.current) {
-      const box = listRef.current;
+    const box = listRef.current;
+    const el = box?.querySelector('.mv.cur') as HTMLElement | null;
+    if (box && el) {
       const top = el.offsetTop - box.offsetTop;
       if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 40) box.scrollTop = top - box.clientHeight / 2;
     }
@@ -32,106 +57,113 @@ export default function MovesPanel(p: {
 
   const pairs: [MoveReview, MoveReview | undefined][] = [];
   for (let i = 0; i < review.moves.length; i += 2) pairs.push([review.moves[i], review.moves[i + 1]]);
-  const bad = m && BAD_CLS.includes(m.cls);
 
   return (
     <>
-      <div className="explain m-first" style={{ ['--cls' as string]: m ? CLS_INFO[m.cls].color : undefined }}>
-        {!m && (
-          <>
-            <div className="explain-head">
-              <Avatar spec={COACH_AVATAR} size={34} />
-              <b>시작 포지션</b>
-            </div>
-            <p>{review.summary}</p>
-            <p className="muted small">다음(▶) 버튼이나 → 키로 한 수씩 넘기며 설명을 보세요.</p>
-          </>
-        )}
-        {m && mode.kind !== 'retry' && (
-          <>
-            <div className="explain-head">
-              <ClsIcon cls={m.cls} size={30} />
-              <div>
-                <b>{m.title}</b>
-                <div className="muted tiny">
-                  {sideName(m.color)} · 평가 <span className="num">{formatScore(m.evalBefore)} → {formatScore(m.evalAfter)}</span> · 정확도{' '}
-                  <span className="num">{m.accuracy.toFixed(0)}</span>
-                </div>
-              </div>
-            </div>
-            {m.notes.map((t, i) => (
-              <p key={i}>{t}</p>
-            ))}
-            {m.bestSan && !['best', 'book'].includes(m.cls) && (
-              <div className="best">
-                <span className="best-tag">최선</span>
-                <b className="num">{m.bestSan}</b> <span className="muted small num">({formatScore(m.bestScore)})</span>
-                {m.bestLine.length > 1 && <div className="line">{formatLine(m.fenBefore, m.bestLine.slice(0, 6))}</div>}
-              </div>
+      <div className="coach-card m-first" style={{ ['--cls' as string]: m ? CLS_INFO[m.cls].color : 'var(--line)' }}>
+        <div className="cc-row">
+          <Avatar spec={COACH_AVATAR} size={42} />
+          <div className="cc-bubble">
+            {!m && (
+              <>
+                <b className="cc-head">시작 포지션</b>
+                <p>{review.summary}</p>
+                <p className="muted small">재생 버튼을 누르거나 한 수씩 넘기며 코치 설명을 보세요.</p>
+              </>
             )}
-            {mode.kind === 'line' && p.lineSans ? (
-              <div className="stack" style={{ gap: 8 }}>
-                <div className="row between">
-                  <b className="small">엔진 최선 라인</b>
-                  <button className="btn ghost sm" onClick={() => p.setMode({ kind: 'normal' })}>
-                    <IconClose size={16} /> 닫기
-                  </button>
-                </div>
-                <div className="line-moves">
-                  {p.lineSans.map((s, i) => (
-                    <button key={i} className={'mv' + (mode.idx === i + 1 ? ' cur' : '')} onClick={() => p.setLine(i + 1)}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
-                <div className="row">
-                  <button className="btn sm" aria-label="라인 이전" onClick={() => p.setLine(mode.idx - 1)}>
-                    <IconPrev size={18} />
-                  </button>
-                  <button className="btn sm" aria-label="라인 다음" onClick={() => p.setLine(mode.idx + 1)}>
-                    <IconNext size={18} />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="row wrap">
-                {m.bestLine.length > 0 && (
-                  <button className="btn sm" onClick={() => p.setLine(1)}>
-                    <IconLine size={16} /> 최선 라인 보기
-                  </button>
-                )}
-                {bad && m.bestUci && (
-                  <button className="btn sm primary" onClick={() => p.setMode({ kind: 'retry' })}>
-                    <IconRetry size={16} /> 다시 두기
-                  </button>
-                )}
-              </div>
+            {m && mode.kind !== 'retry' && <MoveExplain m={m} />}
+            {m && mode.kind === 'retry' && (
+              <>
+                <b className="cc-head">다시 두기 · {sideName(m.color)} 차례</b>
+                {!mode.result && !mode.checking && <p>실수하기 전 장면이에요. 더 좋은 수를 보드에 직접 두세요.</p>}
+                {mode.checking && <p className="muted">엔진이 확인하는 중…</p>}
+                {mode.result && <p className={mode.result.ok ? 'ok-text' : 'bad-text'}>{mode.result.text}</p>}
+              </>
             )}
-          </>
-        )}
-        {m && mode.kind === 'retry' && (
-          <>
-            <div className="explain-head">
-              <Avatar spec={COACH_AVATAR} size={34} />
-              <b>다시 두기 · {sideName(m.color)} 차례</b>
+          </div>
+        </div>
+
+        {m && mode.kind !== 'retry' && m.bestSan && m.bestUci !== m.uci && m.cls !== 'book' && (
+          <div className="cc-compare">
+            <div className="cmp played">
+              <span className="cmp-k">둔 수</span>
+              <b className="num">{m.san}</b>
+              <span className="cmp-v">승률 {pct(m.winAfter)}</span>
             </div>
-            {!mode.result && !mode.checking && <p>실수하기 전 장면이에요. 더 좋은 수를 찾아 보드에 직접 두세요.</p>}
-            {mode.checking && <p className="muted">엔진이 확인하는 중…</p>}
-            {mode.result && <p className={mode.result.ok ? 'ok-text' : 'bad-text'}>{mode.result.text}</p>}
-            <div className="row wrap">
-              {mode.result && !mode.result.ok && (
-                <button className="btn sm" onClick={() => p.setMode({ kind: 'retry' })}>
-                  다시 시도
+            <IconArrow size={18} className="cmp-arrow" />
+            <div className="cmp best">
+              <span className="cmp-k">최선</span>
+              <b className="num">{m.bestSan}</b>
+              <span className="cmp-v">승률 {pct(m.winBefore)}</span>
+            </div>
+          </div>
+        )}
+        {m && mode.kind === 'normal' && m.bestSan && m.bestUci !== m.uci && !['book', 'brilliant', 'great'].includes(m.cls) && (
+          <p className="muted tiny legend">
+            <i className="legend-arrow" /> 초록 화살표가 최선 수예요 ({sideName(m.color)} 기준 승률)
+          </p>
+        )}
+
+        {mode.kind === 'line' && p.lineSans ? (
+          <div className="cc-line">
+            <div className="row between">
+              <b className="small">엔진 최선 진행</b>
+              <button className="btn ghost sm" onClick={() => p.setMode({ kind: 'normal' })}>
+                <IconClose size={16} /> 닫기
+              </button>
+            </div>
+            <div className="line-moves">
+              {p.lineSans.map((s, i) => (
+                <button key={i} className={'mv' + (mode.idx === i + 1 ? ' cur' : '')} onClick={() => p.setLine(i + 1)}>
+                  {s}
                 </button>
-              )}
-              <button className="btn sm" onClick={() => p.setLine(1)}>
-                정답 보기
+              ))}
+            </div>
+            <div className="row">
+              <button className="btn sm" aria-label="진행 이전" onClick={() => p.setLine(mode.idx - 1)}>
+                <IconPrev size={18} />
               </button>
-              <button className="btn sm" onClick={() => p.setMode({ kind: 'normal' })}>
-                나가기
+              <button className="btn sm" aria-label="진행 다음" onClick={() => p.setLine(mode.idx + 1)}>
+                <IconNext size={18} />
               </button>
             </div>
-          </>
+          </div>
+        ) : (
+          m && (
+            <div className="cc-actions">
+              {mode.kind === 'retry' ? (
+                <>
+                  {mode.result && !mode.result.ok && (
+                    <button className="btn sm" onClick={() => p.setMode({ kind: 'retry' })}>
+                      <IconRetry size={16} /> 다시 시도
+                    </button>
+                  )}
+                  <button className="btn sm" onClick={() => p.setLine(1)}>
+                    정답 보기
+                  </button>
+                  <button className="btn sm" onClick={() => p.setMode({ kind: 'normal' })}>
+                    나가기
+                  </button>
+                </>
+              ) : (
+                <>
+                  {BAD_CLS.includes(m.cls) && m.bestUci && (
+                    <button className="btn sm primary" onClick={() => p.setMode({ kind: 'retry' })}>
+                      <IconRetry size={16} /> 다시 두기
+                    </button>
+                  )}
+                  {m.bestLine.length > 0 && (
+                    <button className="btn sm" onClick={() => p.setLine(1)}>
+                      <IconLine size={16} /> 최선 진행 보기
+                    </button>
+                  )}
+                  <button className="btn sm" onClick={() => p.onPlayFrom(m)}>
+                    <IconPlay size={16} /> 이 장면부터 두기
+                  </button>
+                </>
+              )}
+            </div>
+          )
         )}
       </div>
 
@@ -150,7 +182,9 @@ export default function MovesPanel(p: {
         </div>
       )}
 
-      <div className="moves">
+      {p.graph}
+
+      <div className="moves desk-only">
         <div className="move-list" ref={listRef}>
           {pairs.map(([w, b], i) => (
             <div className="move-row" key={i}>
@@ -161,6 +195,27 @@ export default function MovesPanel(p: {
           ))}
         </div>
       </div>
+    </>
+  );
+}
+
+function MoveExplain({ m }: { m: MoveReview }) {
+  const info = CLS_INFO[m.cls];
+  return (
+    <>
+      <div className="cc-head">
+        <ClsIcon cls={m.cls} size={22} />
+        <b>{m.headline || m.title}</b>
+      </div>
+      <div className="cc-meta">
+        <span className="cls-pill" style={{ background: info.color }}>
+          {info.ko}
+        </span>
+        <span className="muted tiny num">{moveLabel(m.fenBefore, m.san)}</span>
+      </div>
+      {m.notes.map((t, i) => (
+        <p key={i}>{t}</p>
+      ))}
     </>
   );
 }

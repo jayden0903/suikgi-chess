@@ -16,9 +16,20 @@ import { TIME_CONTROLS, useBotGame, type CoachNote } from '../play/useBotGame';
 
 export default function PlayScreen({ active }: { active: boolean }) {
   const g = useBotGame(active);
+  const nav = useNav();
+  const settings = useSettings();
+  const handled = useRef(0);
   useEffect(() => {
     void engine.warmup().catch(() => {});
   }, []);
+  // 리뷰에서 "이 장면부터 두기"
+  useEffect(() => {
+    const r = nav.playRequest;
+    if (!r || r.id === handled.current) return;
+    handled.current = r.id;
+    g.start({ bot: getBot(settings.lastBotId), userColor: r.color, time: TIME_CONTROLS[0], coach: true, startFen: r.fen });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav.playRequest]);
   if (g.phase === 'setup' || !g.config) return <SetupView onStart={g.start} />;
   return <GameView g={g} />;
 }
@@ -49,12 +60,9 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
   }, [g.moves.length]);
 
   const opening = useMemo(() => {
-    const ch = new Chess();
+    // 수마다 기록된 포지션(after)으로 판정 — 특정 장면에서 시작한 대국도 안전
     let name: string | null = null;
-    for (const m of g.moves.slice(0, 30)) {
-      ch.move(m.san);
-      name = openingNameAt(ch.fen()) ?? name;
-    }
+    for (const m of g.moves.slice(0, 30)) name = openingNameAt(m.after) ?? name;
     return name;
   }, [g.moves]);
 
@@ -77,8 +85,14 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
   const userBar = (
     <PlayerBar fen={g.fen} color={userColor} name="나" avatar={USER_AVATAR} clockMs={g.clock ? g.clock[userColor] : null} active={playing && g.turn === userColor} />
   );
-  const pairs: [string, string | undefined][] = [];
-  for (let i = 0; i < g.moves.length; i += 2) pairs.push([g.moves[i].san, g.moves[i + 1]?.san]);
+  // 실제 수 번호 기준으로 행 구성(흑부터 시작하는 장면도 올바르게)
+  const rows: { no: number; w?: string; b?: string }[] = [];
+  for (const m of g.moves) {
+    const no = parseInt(m.before.split(' ')[5] ?? '1', 10);
+    let r = rows[rows.length - 1];
+    if (!r || r.no !== no) rows.push((r = { no }));
+    r[m.color] = m.san;
+  }
   const review = () => g.savedId && nav.go('review', { gameId: g.savedId });
   const won = g.over?.winner === userColor;
 
@@ -174,18 +188,18 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
           </div>
         )}
         <div className="moves">
-          <div className="moves-head">{opening ?? '시작 포지션'}</div>
+          <div className="moves-head">{opening ?? (c.startFen ? '리뷰 장면에서 시작' : '시작 포지션')}</div>
           <div className="move-list short" ref={listRef}>
-            {pairs.map(([w, b], i) => (
-              <div className="move-row" key={i}>
-                <span className="move-no">{i + 1}.</span>
-                <span className="mv">{w}</span>
-                <span className="mv">{b ?? ''}</span>
+            {rows.map((r) => (
+              <div className="move-row" key={r.no}>
+                <span className="move-no">{r.no}.</span>
+                <span className="mv">{r.w ?? '…'}</span>
+                <span className="mv">{r.b ?? ''}</span>
               </div>
             ))}
-            {pairs.length === 0 && (
+            {rows.length === 0 && (
               <p className="muted small" style={{ padding: '8px 14px' }}>
-                {userColor === 'w' ? '첫 수를 두세요.' : '상대가 생각 중이에요…'}
+                {g.turn === userColor ? '첫 수를 두세요.' : '상대가 생각 중이에요…'}
               </p>
             )}
           </div>

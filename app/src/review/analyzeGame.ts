@@ -20,7 +20,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 5;
+export const REVIEW_VERSION = 6;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -226,13 +226,17 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const db = mover === 'w' ? bestPm.delta : -bestPm.delta;
     if (dp - db <= -2 && dp <= -2 && !allowedMate) {
       const hp = hangingPiece(m.after, mover);
-      const cap = hp ?? decisiveCapture(played, mover, 'lose', 4);
+      // 내가 나중에 스스로 그 칸으로 옮긴 기물(자기 희생)이 잡히는 건 "흘린 기물"이 아님
+      const line = [uci, ...(after.lines[0]?.pv ?? [])];
+      const own = (c: { square: string; ply: number }) => line.some((u, j) => j >= 2 && j % 2 === 0 && j < c.ply && u.slice(2, 4) === c.square);
+      const fair = { ...played, captures: played.captures.filter((c) => !own(c)) };
+      const cap = hp ? { ...hp, ply: 1 } : decisiveCapture(fair, mover, 'lose', 4);
       if (cap) {
         tags.push('hanging');
-        extra.lostPiece = { piece: cap.piece, san: cap.san };
+        extra.lostPiece = { piece: cap.piece, san: cap.san, ply: cap.ply };
       }
     }
-    if (db >= 2 && dp - db <= -2) {
+    if (db >= 1 && dp - db <= -1 && !allowedMate) {
       tags.push('missedWin');
       const cap = decisiveCapture(bestPm, mover, 'gain', 5);
       if (cap) extra.winPiece = { piece: cap.piece, san: cap.san };
@@ -270,6 +274,7 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     phase,
     tags,
     title: '',
+    headline: '',
     notes: [],
   };
   Object.assign(mr, explainMove(mr, extra));

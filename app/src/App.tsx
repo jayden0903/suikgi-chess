@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { NavContext, type Nav, type Tab } from './nav';
+import { NavContext, type Nav, type PlayRequest, type Tab } from './nav';
 import PlayScreen from './screens/PlayScreen';
 import ReviewScreen from './screens/review/ReviewScreen';
 import HistoryScreen from './screens/HistoryScreen';
@@ -21,6 +21,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('play');
   const [gameId, setGameId] = useState<string | null>(null);
   const [initialPly, setInitialPly] = useState<number | null>(null);
+  const [playRequest, setPlayRequest] = useState<PlayRequest | null>(null);
 
   useEffect(() => {
     installAudioUnlock();
@@ -34,13 +35,15 @@ export default function App() {
       setGameId(opts?.gameId ?? null);
       setInitialPly(opts?.ply ?? null);
     }
+    if (t === 'play' && opts?.fen && opts.color) setPlayRequest({ id: Date.now(), fen: opts.fen, color: opts.color });
     window.scrollTo(0, 0);
   }, []);
 
-  const nav = useMemo<Nav>(() => ({ tab, gameId, initialPly, go }), [tab, gameId, initialPly, go]);
+  const nav = useMemo<Nav>(() => ({ tab, gameId, initialPly, playRequest, go }), [tab, gameId, initialPly, playRequest, go]);
 
   return (
     <NavContext.Provider value={nav}>
+      <div className="statusbar-shade" aria-hidden />
       <div className="app">
         <nav className="rail" aria-label="주 메뉴">
           <button className="logo" onClick={() => go('play')} aria-label="수읽기 홈">
