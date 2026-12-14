@@ -1,39 +1,45 @@
-// 앱 업데이트: 홈 화면 앱(iOS PWA)은 켜 둔 채로 다시 열면 새 버전을 확인하지 않으므로
-// 다시 볼 때마다·30분마다 확인. 대국 중이면 자동 새로고침 대신 버튼으로 알림.
+// 앱 업데이트
+// - 새 서비스워커는 받자마자 스스로 활성화(skipWaiting·clientsClaim): 예전 버전 화면에서도 새 버전으로 넘어가게.
+// - 이 페이지는 제어권이 바뀌면(controllerchange) 대국 중이 아니면 바로 새로고침, 대국 중이면 버튼으로 알림.
+// - 홈 화면 앱(iOS)은 켜 둔 채로 다시 열면 새 버전을 확인하지 않으므로, 다시 볼 때마다·30분마다 확인.
 import { useSyncExternalStore } from 'react';
-import { registerSW } from 'virtual:pwa-register';
 
 let ready = false;
 let busy = false;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
-
-let apply: (reload?: boolean) => Promise<void> = async () => {};
+const reload = () => window.location.reload();
 
 export function initPwa() {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
-  apply = registerSW({
-    immediate: true,
-    onNeedRefresh() {
-      ready = true;
-      if (!busy) void apply(true);
-      else emit();
-    },
-    onRegisteredSW(_url, reg) {
-      if (!reg) return;
-      const check = () => void reg.update().catch(() => {});
-      setInterval(check, 30 * 60 * 1000);
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) check();
-      });
-    },
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !import.meta.env.PROD) return;
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) {
+      hadController = true; // 처음 설치: 새로고침할 필요 없음
+      return;
+    }
+    ready = true;
+    if (!busy) reload();
+    else emit();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .then((reg) => {
+        const check = () => void reg.update().catch(() => {});
+        setInterval(check, 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) check();
+        });
+      })
+      .catch(() => {});
   });
 }
 
-/** 대국처럼 새로고침되면 안 되는 상태 표시 */
+/** 대국처럼 새로고침되면 안 되는 상태 표시. 끝나면 미뤄 둔 업데이트 적용 */
 export function setBusy(v: boolean) {
   busy = v;
-  if (!v && ready) void apply(true);
+  if (!v && ready) reload();
 }
 
 export function useUpdateReady(): { ready: boolean; apply: () => void } {
@@ -41,7 +47,7 @@ export function useUpdateReady(): { ready: boolean; apply: () => void } {
     (f) => (subs.add(f), () => subs.delete(f)),
     () => ready,
   );
-  return { ready: r, apply: () => void apply(true) };
+  return { ready: r, apply: reload };
 }
 
 /** 빌드 버전(설정 화면 표시용) */

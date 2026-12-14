@@ -11,7 +11,8 @@ const commit = (() => {
     return 'dev';
   }
 })();
-const date = new Date().toISOString().slice(0, 16).replace('T', ' ');
+// 한국 시간으로 표시
+const date = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16) + ' KST';
 
 export default defineConfig({
   base: './',
@@ -19,7 +20,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt', // 새 버전은 대국이 아닐 때만 적용(src/pwa.ts)
+      registerType: 'autoUpdate', // 새 서비스워커는 바로 활성화, 새로고침 시점은 src/pwa.ts가 결정(대국 중엔 미룸)
       injectRegister: null, // src/pwa.ts에서 직접 등록(업데이트 확인 주기·대국 중 보호)
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg', 'pieces/*.svg', 'engine/*'],
       manifest: {
