@@ -7,6 +7,7 @@ import {
   exportAll,
   findBySourceKey,
   getGame,
+  getPositions,
   getReview,
   importAll,
   listGames,
@@ -14,6 +15,7 @@ import {
   movesKey,
   recordPuzzle,
   saveGame,
+  savePositions,
   saveReview,
   type GameRecord,
 } from '../src/store/db';
@@ -75,9 +77,13 @@ describe('저장소', () => {
     await saveGame(game('b'));
     await saveReview('a', review([move(1, 'blunder')]));
     await saveReview('b', review([move(1, 'blunder')]));
+    await savePositions('a', 14, [{ fen: 'x' }]);
+    await savePositions('b', 14, [{ fen: 'y' }]);
     await deleteGame('a');
     expect((await listGames()).map((g) => g.id)).toEqual(['b']);
     expect(await getReview('a')).toBeUndefined();
+    expect(await getPositions('a', 14)).toBeUndefined();
+    expect(await getPositions('b', 14)).toEqual([{ fen: 'y' }]);
     expect((await listPuzzles()).map((p) => p.gameId)).toEqual(['b']);
   });
 
