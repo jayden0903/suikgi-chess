@@ -37,7 +37,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   const nav = useNav();
   const [rec, setRec] = useState<GameRecord | null>(null);
   const [review, setReview] = useState<GameReview | null>(null);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number; verify?: number } | null>(null);
   const [error, setError] = useState('');
   const [ply, setPly] = useState(initialPly ?? 0);
   const [forward, setForward] = useState(false); // 한 수 앞으로 갈 때만 이동 애니메이션
@@ -63,7 +63,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
         cached,
         onPositions: (pos) => void savePositions(r.id, depth, pos).catch(() => {}),
         analyze: (fen, d) => engine.analyze(fen, { depth: d, multipv: 2, tag: REVIEW_TAG }),
-        onProgress: (done, total) => live() && setProgress({ done, total }),
+        onProgress: (done, total, verify) => live() && setProgress({ done, total, verify }),
         isCancelled: () => !live(),
       });
       if (!live()) return;
@@ -441,9 +441,9 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
             <div className="rv-panel">
               <div className="rv-sec">
                 <div className="row between">
-                  <b className="small">엔진 분석 중</b>
+                  <b className="small">{progress.verify ? '큰 실수 후보 재확인 중' : '엔진 분석 중'}</b>
                   <span className="muted tiny num">
-                    {progress.done}/{progress.total} · 깊이 {DEPTH_VALUE[settings.depth]}
+                    {progress.done}/{progress.total} · 깊이 {progress.verify ?? DEPTH_VALUE[settings.depth]}
                   </span>
                 </div>
                 <Progress value={progress.done / Math.max(1, progress.total)} />

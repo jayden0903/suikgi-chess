@@ -114,12 +114,13 @@ async function verifyBigDrops(g: ParsedGame, pos: PosInfo[], o: AnalyzeOptions) 
       .filter((k) => pos[k].lines.length && !done.has(k))
       .sort((a, b) => a - b)
       .slice(0, budget - done.size);
-    for (const k of idx) {
+    for (let n = 0; n < idx.length; n++) {
+      const k = idx[n];
       if (o.isCancelled?.()) throw new AnalysisCancelled();
       const r = await o.analyze(pos[k].fen, vd);
       if (r.lines.length) pos[k] = { ...pos[k], lines: r.lines, score: r.lines[0].score };
       done.add(k);
-      o.onProgress?.(pos.length + done.size, pos.length + Math.max(done.size, idx.length));
+      o.onProgress?.(n + 1, idx.length, vd);
     }
   }
 }
@@ -128,7 +129,8 @@ export interface AnalyzeOptions {
   depth: number;
   userColor: Color;
   analyze: AnalyzeFn;
-  onProgress?: (done: number, total: number) => void;
+  /** verifyDepth가 있으면 큰 실수 후보를 깊게 재확인하는 단계 */
+  onProgress?: (done: number, total: number, verifyDepth?: number) => void;
   isCancelled?: () => boolean;
   /** 같은 게임·깊이로 이미 분석한 국면들(있으면 엔진을 다시 돌리지 않음) */
   cached?: PosInfo[];

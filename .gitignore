@@ -4,3 +4,4 @@ dist/
 .DS_Store
 *.log
 app/tests/_*.test.ts
+app/tests/_cost.test.ts
