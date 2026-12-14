@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Chess, type Color } from 'chess.js';
 import { findBySourceKey, movesKey, newId, saveGame, type Result } from '../store/db';
 import { updateSettings, useSettings } from '../store/settings';
@@ -30,8 +30,21 @@ export default function ImportPanel() {
   const [user, setUser] = useState(settings.chesscomUser);
   const [loading, setLoading] = useState(false);
   const [games, setGames] = useState<CcGame[] | null>(null);
+  const [fetchedUser, setFetchedUser] = useState('');
+  const importing = useRef(false);
 
   async function importPgn(text: string, source: 'pgn' | 'chesscom', userColorHint?: Color, url?: string) {
+    // 두 번 눌러 같은 게임이 두 번 저장되지 않게
+    if (importing.current) return;
+    importing.current = true;
+    try {
+      await importPgnInner(text, source, userColorHint, url);
+    } finally {
+      importing.current = false;
+    }
+  }
+
+  async function importPgnInner(text: string, source: 'pgn' | 'chesscom', userColorHint?: Color, url?: string) {
     setErr('');
     const c = new Chess();
     try {
@@ -74,6 +87,7 @@ export default function ImportPanel() {
   }
 
   async function fetchChesscom() {
+    if (loading) return;
     const u = user.trim().toLowerCase();
     if (!/^[a-z0-9_-]{2,40}$/.test(u)) {
       setErr('아이디 형식이 올바르지 않아요.');
@@ -97,6 +111,7 @@ export default function ImportPanel() {
         if (out.length >= 30) break;
       }
       out.sort((x, y) => y.end_time - x.end_time);
+      setFetchedUser(u);
       setGames(out.slice(0, 40));
     } catch (e) {
       setErr(e instanceof TypeError ? 'chess.com에 연결하지 못했어요(오프라인?). PGN 붙여넣기를 써 주세요.' : (e as Error).message);
@@ -105,7 +120,8 @@ export default function ImportPanel() {
     }
   }
 
-  const me = user.trim().toLowerCase();
+  // 내 색은 실제로 불러온 아이디 기준(입력칸을 고쳐도 바뀌지 않게)
+  const me = fetchedUser;
   return (
     <div className="stack">
       <div className="card">

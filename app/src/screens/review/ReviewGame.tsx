@@ -352,7 +352,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
 
   const analyzeHere = () => {
     const ucis = parsed.moves.map((mm) => mm.lan);
-    nav.go('analysis', { fen: parsed.startFen, moves: ucis, ply });
+    nav.go('analysis', { fen: parsed.startFen, moves: ucis, ply, color: orientation });
   };
 
   return (

@@ -319,10 +319,12 @@ export function useBotGame(active: boolean) {
       sync();
       setPhaseBoth('playing');
       unlockAudio();
+      // 이미 끝난 국면(메이트·스테일메이트)에서 시작하면 바로 결과로
+      if (checkEnd()) return;
       if (game.current.turn() !== c.userColor) void botTurn();
       else quick(game.current.fen()).catch(() => {});
     },
-    [sync, botTurn, quick],
+    [sync, botTurn, quick, checkEnd],
   );
 
   const takeback = useCallback(() => {

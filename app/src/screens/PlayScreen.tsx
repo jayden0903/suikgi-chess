@@ -32,6 +32,8 @@ export default function PlayScreen({ active }: { active: boolean }) {
     const r = nav.playRequest;
     if (!r || r.id === handled.current) return;
     handled.current = r.id;
+    // 진행 중인 대국을 말없이 버리지 않음
+    if (g.phase === 'playing' && g.moves.length > 0 && !window.confirm('진행 중인 대국이 있어요. 그만두고 이 장면에서 새로 시작할까요? (진행 중인 대국은 저장되지 않아요)')) return;
     g.start({ bot: getBot(settings.lastBotId), userColor: r.color, time: TIME_CONTROLS[0], coach: true, startFen: r.fen });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.playRequest]);

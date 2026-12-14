@@ -45,6 +45,7 @@ export default function AnalysisScreen({ active }: { active: boolean }) {
     setStart(r.fen);
     setMoves(r.moves);
     setCur(Math.min(r.ply, r.moves.length));
+    if (r.color) setOrientation(r.color);
   }, [nav.analysisRequest]);
 
   const positions = useMemo<Pos[]>(() => {
@@ -147,7 +148,7 @@ export default function AnalysisScreen({ active }: { active: boolean }) {
     const t = loadText.trim();
     if (!t) return;
     try {
-      const c = new Chess(t); // FEN?
+      const c = new Chess(padFen(t)); // FEN?(뒷부분이 빠진 FEN·EPD도 허용)
       setStart(c.fen());
       setMoves([]);
       setCur(0);
@@ -376,4 +377,15 @@ export default function AnalysisScreen({ active }: { active: boolean }) {
       </div>
     </div>
   );
+}
+
+/** 배치만 있거나 4필드(EPD)인 FEN을 6필드로 채움 */
+function padFen(t: string): string {
+  const f = t.split(/\s+/);
+  if (f.length === 1 && f[0].split('/').length === 8) return `${f[0]} w - - 0 1`;
+  if (f.length === 2) return `${t} - - 0 1`;
+  if (f.length === 3) return `${t} - 0 1`;
+  if (f.length === 4) return `${t} 0 1`;
+  if (f.length === 5) return `${t} 1`;
+  return t;
 }

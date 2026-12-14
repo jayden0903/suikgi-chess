@@ -83,6 +83,47 @@ export async function analyzePositions(
   return out;
 }
 
+/** 재확인 깊이: 얕은 분석의 오판(최선 수를 블런더로 보는 등)을 막기 위해 큰 실수 후보만 더 깊게 */
+export const verifyDepth = (depth: number) => Math.min(Math.max(depth + 6, 16), 22);
+const VERIFY_MAX = 10;
+
+/**
+ * 승률이 크게 떨어진 수는 앞뒤 국면을 더 깊게 다시 분석해 덮어씀.
+ * 얕은 깊이에서는 희생 수순(예: 모피의 15. Bxd7+)을 블런더로 잘못 보는 일이 있음
+ */
+async function verifyBigDrops(g: ParsedGame, pos: PosInfo[], o: AnalyzeOptions) {
+  const vd = verifyDepth(o.depth);
+  const done = new Set<number>();
+  const budget = VERIFY_MAX * 2;
+  // 한 국면을 다시 보면 이웃한 수의 평가도 바뀔 수 있어 두 번까지 반복
+  for (let round = 0; round < 2 && done.size < budget; round++) {
+    const cand: { i: number; drop: number }[] = [];
+    for (let i = 0; i < g.moves.length; i++) {
+      const before = pos[i],
+        after = pos[i + 1];
+      if (!before.lines.length || before.legalCount <= 1) continue;
+      if (done.has(i) && done.has(i + 1)) continue;
+      const m = g.moves[i];
+      // 엔진 1순위 수인데도 승률이 크게 출렁이면 앞뒤 평가 중 하나가 얕은 것이므로 함께 재확인
+      const drop = winFor(before.score, m.color) - winFor(after.score, m.color);
+      if (drop >= 0.1) cand.push({ i, drop });
+    }
+    if (!cand.length) break;
+    const pick = cand.sort((a, b) => b.drop - a.drop).slice(0, VERIFY_MAX);
+    const idx = [...new Set(pick.flatMap((c) => [c.i, c.i + 1]))]
+      .filter((k) => pos[k].lines.length && !done.has(k))
+      .sort((a, b) => a - b)
+      .slice(0, budget - done.size);
+    for (const k of idx) {
+      if (o.isCancelled?.()) throw new AnalysisCancelled();
+      const r = await o.analyze(pos[k].fen, vd);
+      if (r.lines.length) pos[k] = { ...pos[k], lines: r.lines, score: r.lines[0].score };
+      done.add(k);
+      o.onProgress?.(pos.length + done.size, pos.length + Math.max(done.size, idx.length));
+    }
+  }
+}
+
 export interface AnalyzeOptions {
   depth: number;
   userColor: Color;
@@ -100,6 +141,7 @@ export async function analyzeGame(pgn: string, o: AnalyzeOptions): Promise<GameR
   const fens = [g.startFen, ...g.moves.map((m) => m.after)];
   const reuse = o.cached && o.cached.length === fens.length && o.cached.every((p, i) => p.fen === fens[i]);
   const pos = reuse ? o.cached! : await analyzePositions(fens, o.depth, o.analyze, o.onProgress, o.isCancelled);
+  if (!reuse) await verifyBigDrops(g, pos, o);
   if (!reuse) o.onPositions?.(pos.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, pv: l.pv.slice(0, 12) })) })));
   return buildReview(g, pos, { depth: o.depth, userColor: o.userColor });
 }
@@ -259,7 +301,13 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     if (after.lines[0]?.pv.length) extra.replyWhy = describeMove(m.after, after.lines[0].pv, L, mateFor(evalAfter, mover === 'w' ? 'b' : 'w') ?? undefined, m.captured ? { sq: m.to, value: VALUE[m.captured] } : undefined);
     extra.lineLoss = -(mover === 'w' ? shown : -shown); // 양수=손해, 음수=이득
     const db = mover === 'w' ? bestPm.delta : -bestPm.delta;
-    if (dp - db <= -2 && dp <= -2 && !allowedMate) {
+    // 최선 수순도 물질을 잃는 경우(이미 기물이 공격받던 장면)라도, 둔 수 때문에 룩·퀸처럼 더 큰 기물을 잃으면 흘린 것으로 봄
+    const bigLoss = (() => {
+      if (dp - db > -1 || dp > -2) return false;
+      const c = decisiveCapture(played, mover, 'lose', 4);
+      return !!c && VALUE[c.piece] >= 5 && !bestPm.captures.some((x) => x.by !== mover && x.piece === c.piece && x.ply <= 4);
+    })();
+    if (((dp - db <= -2 && dp <= -2) || bigLoss) && !allowedMate) {
       const hp = hangingPiece(m.after, mover);
       // 내가 나중에 스스로 그 칸으로 옮긴 기물(자기 희생)이 잡히는 건 "흘린 기물"이 아님
       const line = [uci, ...(after.lines[0]?.pv ?? [])];

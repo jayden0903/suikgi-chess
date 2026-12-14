@@ -16,6 +16,8 @@ export interface AnalysisRequest {
   fen: string;
   moves: string[];
   ply: number;
+  /** 보드를 볼 방향(내 색) */
+  color?: Color;
 }
 
 export interface Nav {

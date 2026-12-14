@@ -78,7 +78,9 @@ export default function OpeningTrainer({ op, progress, onExit, onSaved }: { op: 
   }
 
   async function finish(m: number) {
+    const my = token.current;
     const s = await recordOpeningRun(op.id, m);
+    if (my !== token.current) return; // 저장 중에 다시 시작했으면 새 판에 결과를 띄우지 않음
     setDone({ mistakes: m, mastery: s.openings[op.id].mastery });
     play(m === 0 ? 'end' : 'good');
     onSaved();
@@ -224,7 +226,7 @@ export default function OpeningTrainer({ op, progress, onExit, onSaved }: { op: 
                   <IconRetry size={15} /> 처음부터
                 </button>
               )}
-              <button className="btn sm" onClick={() => nav.go('analysis', { fen: startFen, moves: plies.map((p) => p.from + p.to), ply: idx })}>
+              <button className="btn sm" onClick={() => nav.go('analysis', { fen: startFen, moves: plies.map((p) => p.from + p.to), ply: idx, color: op.side })}>
                 <IconAnalysis size={15} /> 분석 보드
               </button>
               <button className="btn sm" onClick={() => nav.go('play', { fen: plies[plies.length - 1].fen, color: op.side })}>

@@ -267,7 +267,7 @@ export default function TacticsPuzzles() {
             ) : (
               t && (
                 <>
-                  <button className="btn sm" onClick={() => nav.go('analysis', { fen: t.fen, moves: t.moves, ply: 1 })}>
+                  <button className="btn sm" onClick={() => nav.go('analysis', { fen: t.fen, moves: t.moves, ply: 1, color })}>
                     <IconAnalysis size={15} /> 분석 보드
                   </button>
                   <a className="btn sm" href={`https://lichess.org/training/${t.id}`} target="_blank" rel="noreferrer">

@@ -29,6 +29,7 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
   const orientation: Color = (start.split(' ')[1] as Color) ?? 'w';
 
   function reset(i = idx) {
+    setFollowing(false);
     token.current++;
     engine.cancel(TAG);
     const s = lesson.steps[i];

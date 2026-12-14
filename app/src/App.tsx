@@ -42,7 +42,7 @@ export default function App() {
       setInitialPly(opts?.ply ?? null);
     }
     if (t === 'play' && opts?.fen && opts.color) setPlayRequest({ id: Date.now(), fen: opts.fen, color: opts.color });
-    if (t === 'analysis' && opts?.fen) setAnalysisRequest({ id: Date.now(), fen: opts.fen, moves: opts.moves ?? [], ply: opts.ply ?? 0 });
+    if (t === 'analysis' && opts?.fen) setAnalysisRequest({ id: Date.now(), fen: opts.fen, moves: opts.moves ?? [], ply: opts.ply ?? 0, color: opts.color });
     window.scrollTo(0, 0);
   }, []);
 
