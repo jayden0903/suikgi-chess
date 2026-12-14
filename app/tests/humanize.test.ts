@@ -114,4 +114,24 @@ describe('실제 엔진으로 고른 봇의 수', () => {
     }
     expect(odd.length, `${c.pgn()} / 이상한 수: ${odd.join(',')}`).toBeLessThanOrEqual(2);
   }, 120_000);
+
+  it('Maia를 못 받으면(오프라인 첫 사용 등) 엔진 모델로 대신 둠', async () => {
+    const restore = setMaiaBackend;
+    setMaiaBackend(() => Promise.reject(new Error('offline')));
+    try {
+      const { uci } = await chooseBotMove(getBot('squirrel'), new Chess().fen(), seeded(5));
+      expect(new Chess().moves({ verbose: true }).some((m) => m.lan === uci)).toBe(true);
+    } finally {
+      // 다른 테스트를 위해 노드 백엔드 복구
+      restore(async (level, fens) => {
+        let n = nets.get(level);
+        if (!n) {
+          const b = readFileSync(new URL(`../public/maia/maia-${level}.bin`, import.meta.url));
+          n = parseMaia(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+          nets.set(level, n);
+        }
+        return movePolicy(n, fens);
+      });
+    }
+  }, 60_000);
 });
