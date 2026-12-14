@@ -235,7 +235,7 @@ export default function TacticsPuzzles() {
                   const d = describeMove(s0.fen, sol, sol.length);
                   const end = new Chess(s0.fen);
                   for (const u of sol) tryMove(end, u);
-                  const gain = d.gain >= 1 ? ` 수순 끝에 ${materialKo(d.gain)} 이득이에요.` : end.isCheckmate() ? ' 체크메이트로 끝나요.' : '';
+                  const gain = end.isCheckmate() ? (sol.length > 1 ? ' 체크메이트로 끝나요.' : '') : d.gain >= 1 ? ` 수순 끝에 ${materialKo(d.gain)} 이득이에요.` : '';
                   return (
                     <p className="small">
                       정답: {formatLine(s0.fen, sans)}

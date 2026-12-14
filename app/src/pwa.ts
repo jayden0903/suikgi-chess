@@ -39,11 +39,13 @@ export function initPwa() {
   });
 }
 
-/** 새로고침되면 안 되는 상태 표시(key별). 모두 풀리면 미뤄 둔 업데이트 적용 */
+/**
+ * 새로고침되면 안 되는 상태 표시(key별). 바쁠 때 온 업데이트는 '새 버전이 있어요' 버튼으로만 알리고,
+ * 나중에 한가해져도 갑자기 새로고침하지 않음(사용자가 누르거나 다음에 앱을 열 때 적용)
+ */
 export function setBusy(v: boolean, key = 'play') {
   if (v) busyKeys.add(key);
   else busyKeys.delete(key);
-  if (!busyKeys.size && ready) reload();
 }
 
 export function useUpdateReady(): { ready: boolean; apply: () => void } {

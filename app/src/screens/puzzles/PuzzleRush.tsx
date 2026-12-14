@@ -6,6 +6,7 @@ import { tryMove, uciToMove } from '../../chess/util';
 import { play, playForSan } from '../../chess/sound';
 import { judgeTacticMove, loadTactics, startOf, type Tactic } from '../../tactics/tactics';
 import { IconPlayFill, IconRetry } from '../../ui/icons';
+import { setBusy as setAppBusy } from '../../pwa';
 
 const DURATION = 180_000;
 const STRIKES = 3;
@@ -41,6 +42,9 @@ export default function PuzzleRush() {
   const [marks, setMarks] = useState<boolean[]>([]);
   const [wrong, setWrong] = useState<string | null>(null);
   const [best, setBest] = useState(() => Number(localStorage.getItem(BEST_KEY) ?? 0) || 0);
+  const [loadErr, setLoadErr] = useState('');
+  const [record, setRecord] = useState(false); // 이번 판이 최고 기록을 넘었는지
+  const scoreRef = useRef(0);
   const used = useRef(new Set<string>());
   const token = useRef(0);
   const endAt = useRef(0);
@@ -49,11 +53,22 @@ export default function PuzzleRush() {
   const strikes = marks.filter((x) => !x).length;
 
   useEffect(() => {
-    void loadTactics().then(setAll);
+    loadTactics().then(setAll, (e: Error) => setLoadErr(e.message || '퍼즐을 불러오지 못했어요'));
     return () => {
       token.current++;
+      // 도중에 나가도 최고 기록은 저장
+      const prev = Number(localStorage.getItem(BEST_KEY) ?? 0) || 0;
+      if (scoreRef.current > prev) localStorage.setItem(BEST_KEY, String(scoreRef.current));
+      setAppBusy(false, 'rush');
     };
   }, []);
+  useEffect(() => {
+    scoreRef.current = score;
+  }, [score]);
+  // 진행 중에는 앱 업데이트로 새로고침되지 않게
+  useEffect(() => {
+    setAppBusy(phase === 'play', 'rush');
+  }, [phase]);
 
   // 시계
   useEffect(() => {
@@ -76,6 +91,7 @@ export default function PuzzleRush() {
 
   useEffect(() => {
     if (phase === 'over' && score > best) {
+      setRecord(true);
       setBest(score);
       localStorage.setItem(BEST_KEY, String(score));
     }
@@ -108,6 +124,7 @@ export default function PuzzleRush() {
 
   function start() {
     used.current = new Set();
+    setRecord(false);
     setMarks([]);
     endAt.current = Date.now() + DURATION;
     setLeft(DURATION);
@@ -197,6 +214,7 @@ export default function PuzzleRush() {
             </div>
           </div>
           <div className="rv-sec">
+            {loadErr && <p className="small bad-text">퍼즐을 불러오지 못했어요: {loadErr}</p>}
             {phase === 'ready' && <p className="small">3분 동안 최대한 많은 퍼즐을 풀어요. 쉬운 문제부터 점점 어려워지고, 3번 틀리면 끝나요. 최고 기록 {best}점.</p>}
             {phase === 'play' && (
               <div className="tac-dots">
@@ -210,7 +228,7 @@ export default function PuzzleRush() {
                 <b className="num" style={{ fontSize: 22 }}>
                   {score}점
                 </b>{' '}
-                {score >= best && score > 0 ? '— 최고 기록!' : `· 최고 ${best}점`}
+                {record ? '— 최고 기록!' : `· 최고 ${best}점`}
               </p>
             )}
           </div>

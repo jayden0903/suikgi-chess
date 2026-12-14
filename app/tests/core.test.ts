@@ -82,6 +82,10 @@ describe('물질·전술 유틸', () => {
     expect(forkTargets(n2, 'd6').length).toBe(0); // c8·e8 룩을 노리지만 e7 폰에 그냥 잡힘
     n2.remove('e7');
     expect(forkTargets(n2, 'd6').map((t) => t.square).sort()).toEqual(['c8', 'e8']);
+    // 체크를 걸어도 그 퀸을 룩이 그냥 잡을 수 있으면 포크가 아님(희생)
+    const qs = new Chess('r5k1/5ppp/8/8/8/8/5PPP/4Q1K1 w - - 0 1');
+    qs.move('Qe8+');
+    expect(forkTargets(qs, 'e8').length).toBe(0);
   });
   it('PV → SAN, 번호 붙은 라인', () => {
     const fen = new Chess().fen();

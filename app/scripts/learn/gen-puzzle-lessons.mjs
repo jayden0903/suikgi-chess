@@ -37,6 +37,14 @@ const LESSONS = [
     ['2zJWS', '33nOU', '2VKjm', '1PfEr'], '메이트(또는 메이트로 이어지는 첫 수)를 찾으세요.'],
 ];
 
+/** 기보 끝 글자를 읽는 소리 기준으로 '으로/로' (앱의 josa와 같은 규칙) */
+function euro(san) {
+  const ch = san.replace(/[+#!?]+$/, '').slice(-1).toLowerCase();
+  const batchim = /[136780lmnr]/.test(ch);
+  const rieul = /[178l]/.test(ch);
+  return san + (batchim && !rieul ? '으로' : '로');
+}
+
 function stepFor(id, prompt) {
   const p = byId.get(id);
   if (!p) throw new Error('퍼즐 없음 ' + id);
@@ -50,7 +58,10 @@ function stepFor(id, prompt) {
   for (const u of moves.slice(1)) sans.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
   const single = moves.length === 2;
   const mate = single && sans[0].endsWith('#');
-  const rest = sans.length > 1 ? ` 이어서 ${sans.slice(1).join(' ')}${sans[sans.length - 1].endsWith('#') ? '로 메이트!' : '로 마무리돼요.'}` : '';
+  const tail = sans.slice(1);
+  const rest = tail.length
+    ? ` 이어서 ${[...tail.slice(0, -1), euro(tail[tail.length - 1])].join(' ')}${tail[tail.length - 1].endsWith('#') ? ' 메이트!' : ' 마무리돼요.'}`
+    : '';
   return {
     fen: start,
     task: mate

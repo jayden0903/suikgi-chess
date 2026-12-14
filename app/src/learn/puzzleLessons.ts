@@ -25,7 +25,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
             "b2f2"
           ],
           "prompt": "흑: 지키는 기물을 떼어내는 수를 찾으세요.",
-          "success": "Rxf2+. 이어서 Kg1 Rxf3로 마무리돼요."
+          "success": "Rxf2+. 이어서 Kg1 Rxf3으로 마무리돼요."
         }
       },
       {
@@ -181,7 +181,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
             "e7f6"
           ],
           "prompt": "흑: 갇힌 기물을 노리는 수를 찾으세요.",
-          "success": "Bf6. 이어서 Qxf6 Nxf6로 마무리돼요."
+          "success": "Bf6. 이어서 Qxf6 Nxf6으로 마무리돼요."
         }
       }
     ]

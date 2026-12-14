@@ -52,7 +52,7 @@ export const BOTS: Bot[] = [
     elo: 400,
     group: '입문',
     desc: '체스를 막 배운 병아리. 기물을 자주 놓쳐요.',
-    cfg: { kind: 'maia', net: 1100, temp: 1.65, topP: 1, extra: { p: 0.13, maxLoss: 900 }, fallback: { kind: 'soft', depth: 1, multipv: 8, temp: 990, natW: 0.6, blunder: 0.26, maxLoss: 1200 } },
+    cfg: { kind: 'maia', net: 1100, temp: 1.6, topP: 1, extra: { p: 0.12, maxLoss: 900 }, fallback: { kind: 'soft', depth: 1, multipv: 8, temp: 990, natW: 0.6, blunder: 0.26, maxLoss: 1200 } },
     tempo: 1.6,
     talk: {
       start: ['삐약! 나 체스 배웠어!', '말은 어떻게 움직이더라…?'],

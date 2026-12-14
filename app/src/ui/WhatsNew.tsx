@@ -14,7 +14,13 @@ const ITEMS = [
 export default function WhatsNew() {
   const [show, setShow] = useState(() => {
     try {
-      return localStorage.getItem(KEY) !== ID;
+      if (localStorage.getItem(KEY) === ID) return false;
+      // 처음 설치한 사용자(설정 기록 없음)에게는 보이지 않음
+      if (!localStorage.getItem('suikgi:settings')) {
+        localStorage.setItem(KEY, ID);
+        return false;
+      }
+      return true;
     } catch {
       return false;
     }

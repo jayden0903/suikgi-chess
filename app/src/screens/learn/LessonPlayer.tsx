@@ -54,7 +54,8 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
     [],
   );
 
-  function success(text: string) {
+  function success(text: string, solvedFen?: string, solvedLast?: [string, string]) {
+    if (solvedFen) solvedRef.current = { fen: solvedFen, last: solvedLast ?? null };
     play('good');
     setPhase('done');
     setMsg(text);
@@ -86,7 +87,7 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
     setFen(c.fen());
     setLast([m.from, m.to]);
     if (t.kind === 'move') {
-      if (t.answers.includes(uci)) success(t.success);
+      if (t.answers.includes(uci)) success(t.success, c.fen(), [m.from, m.to]);
       else failMove(uci, before, t.hint ?? '다른 수를 찾아보세요.');
     } else if (t.kind === 'mate') {
       if (c.isCheckmate()) success(t.success);
@@ -127,11 +128,17 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
     }
   }
 
-  /** 성공 뒤 이어지는 수순을 지금 보드에서 재생 */
+  /** 성공 뒤 이어지는 수순을 정답 직후 국면부터 재생(다시 눌러도 처음부터) */
+  const solvedRef = useRef<{ fen: string; last: [string, string] | null } | null>(null);
+  const [following, setFollowing] = useState(false);
   function playFollow() {
-    if (!step.follow?.length) return;
-    const my = token.current;
-    let f = fen;
+    if (!step.follow?.length || following || !solvedRef.current) return;
+    const my = ++token.current;
+    let f = solvedRef.current.fen;
+    setFen(f);
+    setLast(solvedRef.current.last);
+    setFollowing(true);
+    setTimeout(() => my === token.current && setFollowing(false), 250 + step.follow.length * 750);
     step.follow.forEach((u, i) =>
       setTimeout(() => {
         if (my !== token.current) return;
@@ -253,7 +260,7 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
                 </div>
                 <div className="rv-sec rv-actions">
                   {phase === 'done' && step.follow?.length ? (
-                    <button className="btn sm" onClick={playFollow}>
+                    <button className="btn sm" onClick={playFollow} disabled={following}>
                       <IconPlayFill size={14} /> 이어서 보기
                     </button>
                   ) : null}

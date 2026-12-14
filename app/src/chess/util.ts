@@ -168,12 +168,19 @@ export function forkTargets(chess: Chess, square: Square): { square: Square; pie
       if (VALUE[p.type] > VALUE[me.type] || (me.type === 'n' && VALUE[p.type] >= 3) || !defended) out.push({ square: p.square, piece: p.type });
     }
   }
-  // 포크한 기물을 상대가 그냥 이득 보며 잡을 수 있으면(체크가 아닐 때) 포크가 아님
-  if (!check && out.length >= 2) {
-    const atk = chess.attackers(square, opp);
-    if (atk.length) {
-      const cheapest = Math.min(...atk.map((a) => VALUE[chess.get(a)!.type] || 100));
-      const defended = chess.attackers(square, me.color).length > 0;
+  // 포크한 기물을 상대가 그냥 이득 보며 잡을 수 있으면 포크가 아님(체크여도 그 기물을 잡아 체크를 풀 수 있으면 같음)
+  if (out.length >= 2) {
+    const defended = chess.attackers(square, me.color).length > 0;
+    let capturers: number[];
+    if (check) {
+      // 체크 중이면 실제로 둘 수 있는 잡기만(핀 등 고려)
+      capturers = chess
+        .moves({ verbose: true })
+        .filter((m) => m.to === square && m.captured)
+        .map((m) => VALUE[m.piece] || 100);
+    } else capturers = chess.attackers(square, opp).map((a) => VALUE[chess.get(a)!.type] || 100);
+    if (capturers.length) {
+      const cheapest = Math.min(...capturers);
       if (!defended || cheapest < VALUE[me.type]) return [];
     }
   }
