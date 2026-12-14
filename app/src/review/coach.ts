@@ -164,7 +164,10 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
   // 어떻게 했어야 하나: 최선 수가 하는 일(놓침·포크·획득 설명에서 이미 말했으면 생략)
   const told = t.has('missedPunish') || t.has('missedMate') || (!why && (t.has('missedFork') || (t.has('missedWin') && x.winPiece)));
   if (best && m.bestUci !== m.uci && !told) {
-    if (why) out.push(`최선은 ${best}: ${why}${gainText(x.bestWhy)}.`);
+    // 조용한 수라 목적을 한마디로 말하기 어려우면 엔진이 보는 진행을 보여 줌
+    if (why && /더 좋은 자리로/.test(why) && m.bestLine.length >= 3)
+      out.push(`최선은 ${best}: ${why}. 예상 진행: ${formatLine(m.fenBefore, m.bestLine.slice(0, 4))}${m.winBefore >= 0.3 ? ` (승률 ${pct(m.winBefore)} 그대로)` : ''}.`);
+    else if (why) out.push(`최선은 ${best}: ${why}${gainText(x.bestWhy)}.`);
     else out.push(`${josa(best, '이가')} 더 나은 수였어요.`);
   }
   return out;
