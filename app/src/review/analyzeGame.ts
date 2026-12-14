@@ -20,13 +20,13 @@ import {
   uciToMove,
 } from '../chess/util';
 import { estimateRating, gameAccuracy, moveAccuracy, winFor } from './winprob';
-import { describeMove, threatenedPiece } from './purpose';
+import { describeMove, threatenedPiece, threatenedSquares } from './purpose';
 import { detectOpening, isBookPosition, openingNameAt } from './openings';
 import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach';
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 11;
+export const REVIEW_VERSION = 12;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -198,7 +198,7 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const hp = hangingPiece(m.after, mover);
     const desperado = !!th && th.square === m.from && hp?.square === m.to;
     if (desperado && m.captured) extra.desperado = { piece: m.piece, captured: m.captured };
-    else if (hp && hp.square !== th?.square) {
+    else if (hp && !threatenedSquares(m.before, mover).has(hp.square)) {
       const net = VALUE[hp.piece] - (m.captured ? VALUE[m.captured] : 0);
       if (net >= 2 && winAfter >= 0.55 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
         cls = 'brilliant';
@@ -206,6 +206,11 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
         if (m.captured && hp.square === m.to) extra.sacCaptured = m.captured;
       }
     }
+  }
+
+  // 좋은 발견·최선 수(전술적인 것)는 둔 수가 하는 일을 설명
+  if ((cls === 'great' || cls === 'brilliant') && after.lines[0]) {
+    extra.playedWhy = describeMove(m.before, [uci, ...after.lines[0].pv], 4, undefined, moves[i - 1]?.captured ? { sq: moves[i - 1].to, value: VALUE[moves[i - 1].captured!] } : undefined);
   }
 
   const phase: Phase = minorMajorCount(new Chess(m.before)) <= 6 ? 'endgame' : book || i < 20 ? 'opening' : 'middlegame';
@@ -238,7 +243,7 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const shown = lineDelta(m.before, [uci, ...(after.lines[0]?.pv ?? []).slice(0, L)]);
     extra.lineLen = L;
     // 상대의 첫 응수가 노리는 것(위협·잡기·포크·체크일 때만 말함)
-    if (after.lines[0]?.pv.length) extra.replyWhy = describeMove(m.after, after.lines[0].pv, L - 0, mateFor(evalAfter, mover === 'w' ? 'b' : 'w') ?? undefined);
+    if (after.lines[0]?.pv.length) extra.replyWhy = describeMove(m.after, after.lines[0].pv, L, mateFor(evalAfter, mover === 'w' ? 'b' : 'w') ?? undefined, m.captured ? { sq: m.to, value: VALUE[m.captured] } : undefined);
     extra.lineLoss = -(mover === 'w' ? shown : -shown); // 양수=손해, 음수=이득
     const db = mover === 'w' ? bestPm.delta : -bestPm.delta;
     if (dp - db <= -2 && dp <= -2 && !allowedMate) {
@@ -276,7 +281,7 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     // 최선 수가 하는 일과 그 진행의 물질 결과
     if (bestLine && bestUci !== uci) {
       const bestSans = pvToSan(m.before, bestLine.pv, 8);
-      extra.bestWhy = describeMove(m.before, bestLine.pv, settledLength(bestSans), extra.mateIn);
+      extra.bestWhy = describeMove(m.before, bestLine.pv, settledLength(bestSans), extra.mateIn, moves[i - 1]?.captured ? { sq: moves[i - 1].to, value: VALUE[moves[i - 1].captured!] } : undefined);
       extra.bestLen = settledLength(bestSans);
       // 메이트를 허용한 수라면: 최선 수가 그 메이트를 막는다는 점을 먼저 말함
       const mateMove = after.lines[0]?.pv[0];

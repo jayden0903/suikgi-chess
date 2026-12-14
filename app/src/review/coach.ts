@@ -30,6 +30,8 @@ export interface ExplainExtra {
   replyWhy?: Purpose;
   /** 놓침: 상대의 직전 (실수) 수 */
   prevSan?: string;
+  /** 좋은 발견·묘수: 둔 수가 하는 일 */
+  playedWhy?: Purpose;
 }
 
 /** 물질 손해를 말로: 1 → "폰 1개", 3 → "나이트·비숍 1개만큼" … */
@@ -75,6 +77,7 @@ export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; he
       break;
     }
     case 'great':
+      if (x.playedWhy?.text && !/더 좋은 자리/.test(x.playedWhy.text)) notes.push(`${m.san}: ${x.playedWhy.text}.`);
       notes.push('이 장면에서 형세를 지키는 거의 유일한 수를 찾았어요.');
       if (m.secondSan) notes.push(`다른 수(예: ${m.secondSan})였다면 승률이 크게 떨어졌을 거예요.`);
       break;

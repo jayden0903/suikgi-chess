@@ -23,6 +23,26 @@ export function threatenedPiece(fenBefore: string, color: Color): { square: Squa
   return f ? hangingPiece(f, color) : null;
 }
 
+/** 둘 쪽(color)의 기물 중 상대가 이득 보며 잡을 수 있던 모든 칸(두기 직전 기준) */
+export function threatenedSquares(fenBefore: string, color: Color): Set<string> {
+  const f = flipTurn(fenBefore);
+  const out = new Set<string>();
+  if (!f) return out;
+  const c = new Chess(f);
+  const opp: Color = color === 'w' ? 'b' : 'w';
+  for (const row of c.board())
+    for (const p of row) {
+      if (!p || p.color !== color || p.type === 'k' || VALUE[p.type] < 3) continue;
+      const atk = c.attackers(p.square, opp);
+      if (!atk.length) continue;
+      const def = c.attackers(p.square, color);
+      const minAtk = Math.min(...atk.map((s) => VALUE[c.get(s)!.type] || 100));
+      if (def.length > 0 && minAtk >= VALUE[p.type]) continue;
+      out.add(p.square);
+    }
+  return out;
+}
+
 export interface Purpose {
   /** "공격받던 비숍을 피해요" 같은 짧은 설명(문장 끝 없이) */
   text: string;
@@ -34,7 +54,7 @@ export interface Purpose {
  * 수 하나의 목적. pv: 그 수부터 시작하는 엔진 진행(UCI), len: 물질 계산에 쓸 수 수.
  * mateIn: 그 수가 메이트로 이어지면 몇 수인지.
  */
-export function describeMove(fen: string, pv: string[], len: number, mateIn?: number): Purpose {
+export function describeMove(fen: string, pv: string[], len: number, mateIn?: number, retake?: { sq: string; value: number }): Purpose {
   const c = new Chess(fen);
   const me = c.turn();
   const uci = pv[0];
@@ -73,7 +93,9 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
     const before = new Chess(fen);
     const attackerOfThreat = threat && before.attackers(threat.square as Square, opp).includes(m.to as Square);
     const recapture = c.attackers(m.to as Square, opp).length > 0;
-    if (threat && threat.square === m.from) parts.push(`공격받던 ${josa(PIECE_KO[threat.piece], '이가')} ${josa(cap, '을를')} 잡으며 빠져나와요`);
+    // 되잡기: 상대가 방금 잡은 칸에서, 상대가 잡은 것보다 비싸지 않은 기물을 잡아 교환을 마무리
+    if (retake && m.to === retake.sq && VALUE[m.captured] <= retake.value) parts.push(`${josa(cap, '을를')} 되잡아요`);
+    else if (threat && threat.square === m.from) parts.push(`공격받던 ${josa(PIECE_KO[threat.piece], '이가')} ${josa(cap, '을를')} 잡으며 빠져나와요`);
     else if (attackerOfThreat) parts.push(`${josa(PIECE_KO[threat!.piece], '을를')} 노리던 ${josa(cap, '을를')} 잡아요`);
     else if (!recapture) parts.push(`공짜 ${josa(cap, '을를')} 잡아요`);
     else if (VALUE[m.captured] > VALUE[m.piece]) parts.push(`${piece}보다 비싼 ${josa(cap, '을를')} 잡아 이득을 봐요`);
@@ -82,16 +104,18 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
   }
   if (!wasCheck && threat && !m.captured) {
     if (threat.square === m.from) parts.push(`공격받던 ${josa(PIECE_KO[threat.piece], '을를')} 안전한 칸으로 피해요`);
-    else {
-      // 이 수 뒤에도 그 기물이 잡히는지(상대 차례) 확인
+    else if (!m.san.includes('+')) {
+      // 이 수 뒤에도 그 기물이 잡히는지(상대 차례) 확인. 체크는 잠깐 막을 뿐 지킨 게 아니므로 제외
       const still = hangingPiece(c.fen(), me);
       if (!still || still.square !== threat.square) parts.push(`공격받던 ${threat.square} ${josa(PIECE_KO[threat.piece], '을를')} 지켜요`);
     }
   }
   const fork = forkTargets(c, m.to as Square).filter((t) => t.piece !== 'p');
   if (fork.length >= 2) {
-    const names = fork.map((t) => PIECE_KO[t.piece]);
-    const joined = names.slice(0, -1).map((n) => josa(n, '과와')).join(' ') + ' ' + names[names.length - 1];
+    const counts = new Map<string, number>();
+    for (const t of fork) counts.set(PIECE_KO[t.piece], (counts.get(PIECE_KO[t.piece]) ?? 0) + 1);
+    const names = [...counts].map(([n, k]) => (k > 1 ? `${n} ${k}개` : n));
+    const joined = names.length === 1 ? names[0] : names.slice(0, -1).map((n) => josa(n, '과와')).join(' ') + ' ' + names[names.length - 1];
     parts.push(`${josa(joined, '을를')} 동시에 공격해요(포크)`);
   }
   if (m.isKingsideCastle() || m.isQueensideCastle()) parts.push('캐슬링으로 킹을 안전하게 해요');
