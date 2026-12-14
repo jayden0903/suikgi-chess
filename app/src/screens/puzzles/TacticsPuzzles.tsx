@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import Board, { type Arrow } from '../../chess/Board';
-import { tryMove, uciToMove } from '../../chess/util';
+import { formatLine, pvToSan, tryMove, uciToMove } from '../../chess/util';
+import { describeMove } from '../../review/purpose';
+import { materialKo } from '../../review/coach';
 import { play, playForSan } from '../../chess/sound';
 import { useNav } from '../../nav';
 import { judgeTacticMove, loadTactics, pickTactic, shownThemes, startOf, THEME_FILTERS, type Tactic } from '../../tactics/tactics';
@@ -225,6 +227,23 @@ export default function TacticsPuzzles() {
                     </>
                   )}
                 </p>
+                {(() => {
+                  // 정답 수순과 첫 수가 하는 일
+                  const s0 = startOf(t);
+                  const sol = t.moves.slice(1);
+                  const sans = pvToSan(s0.fen, sol, 12);
+                  const d = describeMove(s0.fen, sol, sol.length);
+                  const end = new Chess(s0.fen);
+                  for (const u of sol) tryMove(end, u);
+                  const gain = d.gain >= 1 ? ` 수순 끝에 ${materialKo(d.gain)} 이득이에요.` : end.isCheckmate() ? ' 체크메이트로 끝나요.' : '';
+                  return (
+                    <p className="small">
+                      정답: {formatLine(s0.fen, sans)}
+                      {d.text && !/더 좋은 자리/.test(d.text) ? ` — ${sans[0]}: ${d.text}.` : ''}
+                      {gain}
+                    </p>
+                  );
+                })()}
                 <div className="line-chips">
                   {shownThemes(t).map((x) => (
                     <span key={x} className="lc">
