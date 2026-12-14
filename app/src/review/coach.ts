@@ -87,10 +87,10 @@ export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; he
       else notes.push('엔진이 고른 1순위 수예요.');
       break;
     case 'excellent':
-      notes.push(`최선과 거의 같은 수예요. 엔진은 ${josa(best, '을를')} 근소하게 더 선호해요.`);
+      notes.push(`최선과 거의 같은 수예요. 엔진은 ${josa(best, '을를')} 근소하게 더 선호해요${x.bestWhy?.text && !/더 좋은 자리/.test(x.bestWhy.text) ? ` (${x.bestWhy.text})` : ''}.`);
       break;
     case 'good':
-      notes.push(`나쁘지 않지만 ${josa(best, '이가')} 조금 더 정확했어요.`);
+      notes.push(`나쁘지 않지만 ${josa(best, '이가')} 조금 더 정확했어요${x.bestWhy?.text && !/더 좋은 자리/.test(x.bestWhy.text) ? `: ${x.bestWhy.text}` : ''}.`);
       break;
     default:
       notes.push(...badNotes(m, x));

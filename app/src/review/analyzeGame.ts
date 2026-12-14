@@ -26,7 +26,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 16;
+export const REVIEW_VERSION = 17;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -213,6 +213,12 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
         if (m.captured && hp.square === m.to) extra.sacCaptured = m.captured;
       }
     }
+  }
+
+  // 괜찮은 수·훌륭한 수도 엔진이 더 선호한 수가 무엇을 하는지 짧게
+  if ((cls === 'good' || cls === 'excellent') && bestLine && bestUci !== uci) {
+    const bs = pvToSan(m.before, bestLine.pv, 8);
+    extra.bestWhy = describeMove(m.before, bestLine.pv, settledLength(bs), undefined, moves[i - 1]?.captured ? { sq: moves[i - 1].to, value: VALUE[moves[i - 1].captured!] } : undefined);
   }
 
   // 좋은 발견·최선 수(전술적인 것)는 둔 수가 하는 일을 설명
