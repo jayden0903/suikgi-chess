@@ -172,6 +172,106 @@ export const STUDY_OPENINGS: StudyOpening[] = [
       '…d5·…c5로 중앙에 반격하는 유연한 수비입니다.',
     ],
   },
+
+  // ───── 추가: 백 ─────
+  {
+    id: 'vienna',
+    name: '비엔나 게임',
+    side: 'w',
+    eco: 'C29',
+    line: 'e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d4 O-O Bd3 f5 exf6 Bxf6 O-O',
+    ideas: [
+      'Nc3로 d5를 견제한 뒤 f4로 e5를 공격하는, 공격적인 1.e4 e5 오프닝이에요.',
+      'f폰 교환으로 f줄이 열리면 캐슬링한 룩이 바로 공격에 참여해요.',
+      '흑의 …d5 반격에는 fxe5로 공간을 얻고 중앙(d4)을 단단히 해요.',
+    ],
+  },
+  {
+    id: 'english',
+    name: '잉글리시 오프닝',
+    side: 'w',
+    eco: 'A29',
+    line: 'c4 e5 Nc3 Nf6 g3 d5 cxd5 Nxd5 Bg2 Nb6 Nf3 Nc6 O-O Be7 d3 O-O a3',
+    ideas: [
+      '1.c4로 옆에서 중앙(d5)을 노리는, 시실리안을 백으로 두는 느낌의 오프닝이에요.',
+      'g3·Bg2로 긴 대각선의 비숍이 b7·c6 쪽을 압박해요.',
+      'a3·b4로 퀸사이드에서 폰을 밀어 공간을 넓히는 것이 흔한 계획이에요.',
+    ],
+  },
+  {
+    id: 'kings-gambit',
+    name: '킹스 갬빗 (피셔 방어)',
+    side: 'w',
+    eco: 'C34',
+    line: 'e4 e5 f4 exf4 Nf3 d6 d4 g5 h4 g4 Ng1',
+    ideas: [
+      '2.f4로 폰을 내주고 빠른 전개와 열린 f줄을 얻는 고전적인 갬빗이에요.',
+      'd4로 중앙을 차지하고, h4로 흑의 g폰 사슬을 흔들어요.',
+      '정확히 두지 않으면 킹이 위험해질 수 있어 날카로운 수읽기가 필요해요.',
+    ],
+  },
+  {
+    id: 'alapin',
+    name: '시실리안 알라핀 (백)',
+    side: 'w',
+    eco: 'B22',
+    line: 'e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6 Bc4 Nb6 Bb5',
+    ideas: [
+      '2.c3로 d4를 준비해 시실리안의 복잡한 이론을 피하는 실전적인 선택이에요.',
+      'e5로 나이트를 몰아내며 공간을 얻고, cxd4로 큰 중앙을 만들어요.',
+      'Bc4–Bb5로 흑 나이트를 압박하며 전개를 서두르세요.',
+    ],
+  },
+
+  // ───── 추가: 흑 ─────
+  {
+    id: 'petrov',
+    name: '페트로프 디펜스',
+    side: 'b',
+    eco: 'C42',
+    line: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4',
+    ideas: [
+      '2…Nf6로 맞대칭 반격을 하는, 매우 단단한 수비예요.',
+      '주의: 3.Nxe5 뒤 바로 …Nxe4는 함정이 있어요. 먼저 …d6로 나이트를 쫓아내세요.',
+      '…Nb4로 d3 비숍을 노려 백의 공격 기물을 교환하는 것이 핵심 아이디어예요.',
+    ],
+  },
+  {
+    id: 'pirc',
+    name: '피르크 디펜스',
+    side: 'b',
+    eco: 'B08',
+    line: 'e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6 a4 Nbd7',
+    ideas: [
+      '백에게 중앙을 내주고 g7 비숍과 …c5·…e5로 나중에 반격하는 하이퍼모던 수비예요.',
+      '킹스 인디언과 비슷한 구조라 배워 두면 두 오프닝에 모두 도움이 돼요.',
+      '…c6·…b5로 퀸사이드 공간을 넓히거나, …e5로 중앙을 두드려요.',
+    ],
+  },
+  {
+    id: 'dutch',
+    name: '더치 디펜스 (레닌그라드)',
+    side: 'b',
+    eco: 'A88',
+    line: 'd4 f5 g3 Nf6 Bg2 g6 Nf3 Bg7 O-O O-O c4 d6 Nc3 Qe8',
+    ideas: [
+      '1…f5로 e4 칸을 지배하는, 1.d4에 대한 공격적인 수비예요.',
+      '…g6·…Bg7로 비숍을 긴 대각선에 두고, …Qe8–Qf7/h5로 킹사이드 공격을 준비해요.',
+      '…e5 진출이 흑의 중요한 반격 수단이에요.',
+    ],
+  },
+  {
+    id: 'qga',
+    name: '퀸즈 갬빗 수락',
+    side: 'b',
+    eco: 'D27',
+    line: 'd4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6',
+    ideas: [
+      '2…dxc4로 폰을 받되, 지키려 하지 않고 그 시간에 전개하는 것이 요점이에요.',
+      '…c5로 백의 d4 중앙을 바로 공격해요.',
+      '…a6–…b5로 퀸사이드 공간을 넓히며 c4 비숍을 쫓아낼 수 있어요.',
+    ],
+  },
 ];
 
 export function openingById(id: string): StudyOpening | undefined {
