@@ -254,10 +254,25 @@ export function isHanging(fen: string, sq: Square): { san: string } | null {
     .sort((a, b) => (VALUE[a.piece] || 100) - (VALUE[b.piece] || 100));
   if (!caps.length) return null;
   const first = caps[0];
-  if ((VALUE[first.piece] || 100) < VALUE[p.type]) return { san: first.san };
+  const val = (k: PieceSymbol) => VALUE[k] || 100;
+  if (val(first.piece) < VALUE[p.type]) return { san: first.san };
+  // 교환 계산(SEE): 양쪽이 가장 싼 기물부터 그 칸에서 번갈아 잡는다고 보고 처음 잡는 쪽의 이득을 셈(배터리 반영)
+  const gains = [VALUE[p.type]];
   const t = new Chess(fen);
   t.move(first.san);
-  return t.moves({ verbose: true }).some((m) => m.to === sq && m.captured) ? null : { san: first.san };
+  let onSq = val(first.piece);
+  for (let d = 1; d < 10; d++) {
+    const next = t
+      .moves({ verbose: true })
+      .filter((m) => m.to === sq && m.captured)
+      .sort((a, b) => val(a.piece) - val(b.piece))[0];
+    if (!next) break;
+    gains.push(onSq - gains[d - 1]);
+    onSq = val(next.piece);
+    t.move(next.san);
+  }
+  for (let d = gains.length - 1; d > 0; d--) gains[d - 1] = -Math.max(-gains[d - 1], gains[d]);
+  return gains[0] > 0 ? { san: first.san } : null;
 }
 
 /**

@@ -267,7 +267,7 @@ describe('조용한 수의 구체적 목적', () => {
   });
   it('핀에 걸린 퀸의 활동 범위를 부풀리지 않음', () => {
     const d = describeMove('r1b2k1r/ppp3p1/3p1qBp/2bP4/8/5Q2/PP3PPP/R1B1R1K1 b - - 0 1', ['f6f5'], 0);
-    expect(d.text).not.toMatch(/칸 → \d+칸/);
+    expect(d.text).not.toMatch(/\d+칸에서 \d+칸으로/);
   });
   it('사실 감사 회귀: 거짓 설명이 나오지 않음', () => {
     const d = (fen: string, uci: string) => describeMove(fen + ' - - 0 1', [uci], 0).text;

@@ -39,6 +39,16 @@ export function threatenedSquares(fenBefore: string, color: Color): Set<string> 
   return out;
 }
 
+/** fen(그 기물 쪽 차례)에서 from의 기물이 잡지 않고 안전하게 피할 칸이 있었는지 */
+export function couldEscape(fen: string, from: Square): boolean {
+  return new Chess(fen).moves({ square: from, verbose: true }).some((x) => {
+    if (x.captured) return false;
+    const t = new Chess(fen);
+    t.move(x.san);
+    return !isHanging(t.fen(), x.to as Square);
+  });
+}
+
 export interface Purpose {
   /** "공격받던 비숍을 피해요" 같은 짧은 설명(문장 끝 없이) */
   text: string;
@@ -91,17 +101,10 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
     const attackerOfThreat = threat && before.attackers(threat.square as Square, opp).includes(m.to as Square);
     // 실제로 되잡을 수 있는 합법수가 있는지(핀·킹이 지켜진 칸으로 못 가는 것 반영)
     const recapture = c.moves({ verbose: true }).some((x) => x.to === m.to);
-    // 공격받던 기물이 잡지 않고도 안전하게 피할 칸이 있었는지
-    const couldEscape = () =>
-      new Chess(fen).moves({ square: m.from as Square, verbose: true }).some((x) => {
-        if (x.captured) return false;
-        const t = new Chess(fen);
-        t.move(x.san);
-        return !isHanging(t.fen(), x.to as Square);
-      });
+    const canEscape = () => couldEscape(fen, m.from as Square);
     // 되잡기: 상대가 방금 잡은 칸에서, 상대가 잡은 것보다 비싸지 않은 기물을 잡아 교환을 마무리
     if (retake && m.to === retake.sq && VALUE[m.captured] <= retake.value) parts.push(`${josa(cap, '을를')} 되잡아요`);
-    else if (threat && threat.square === m.from && !(recapture && VALUE[m.piece] > VALUE[m.captured] && couldEscape())) {
+    else if (threat && threat.square === m.from && !(recapture && VALUE[m.piece] > VALUE[m.captured] && canEscape())) {
       const tp = PIECE_KO[threat.piece];
       if (!recapture) parts.push(`공격받던 ${josa(tp, '이가')} ${josa(cap, '을를')} 잡고 빠져나와요`);
       else if (VALUE[m.piece] > VALUE[m.captured]) parts.push(`어차피 잡힐 ${josa(tp, '으로로')} ${josa(cap, '이가')}라도 잡아요`.replace('가라도', '라도'));
@@ -121,7 +124,7 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
       const tp = josa(PIECE_KO[threat.piece], '을를');
       if (!isHanging(c.fen(), m.to as Square)) parts.push(`공격받던 ${tp} 안전한 칸으로 피해요`);
       // 옮긴 칸에서도 잡힐 수 있음: 엔진 진행으로 희생인지, 잡으면 되찾는 수인지 구분
-      else if (gain < 0) parts.push(`공격받던 ${tp} ${m.to}에 내줘요(희생)`);
+      else if (gain < 0 && pv[1]?.slice(2, 4) === m.to) parts.push(`공격받던 ${tp} ${m.to}에 내줘요(희생)`);
       else if (pv[1]?.slice(2, 4) === m.to) parts.push(`공격받던 ${tp} ${josa(m.to, '으로로')} 옮겨요(잡으면 되찾는 수가 있어요)`);
       else parts.push(`공격받던 ${tp} ${josa(m.to, '으로로')} 옮겨요`);
     }
@@ -199,7 +202,7 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
     const opened = c.attackers(t.sq, me).some((a) => a !== m.to && !before.attackers(t.sq, me).includes(a));
     return opened
       ? `길을 열어 ${t.sq} ${josa(PIECE_KO[t.piece], '을를')} 노리게 해요`
-      : `${t.sq} ${PIECE_KO[t.piece]}의 수비를 끊어 노리게 해요`;
+      : `${t.sq} ${josa(PIECE_KO[t.piece], '을를')} 지키던 수비를 끊어 노리게 해요`;
   }
   // 지키기: 공격받는데 지키는 기물이 부족했던 내 기물을 지킴
   for (const row of c.board())
@@ -290,7 +293,7 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
     const fl = flipTurn(c.fen());
     const a = before.moves({ square: m.from as Square }).length,
       b = fl ? new Chess(fl).moves({ square: m.to as Square }).length : -1;
-    if (b >= 0 && b - a >= 3) return `${josa(piece, '이가')} 움직일 수 있는 칸을 늘려요 (${a}칸 → ${b}칸)`;
+    if (b >= 0 && b - a >= 3) return `${josa(piece, '이가')} 갈 수 있는 칸을 ${a}칸에서 ${b}칸으로 늘려요`;
   }
   return `${josa(piece, '을를')} 더 좋은 자리로 옮겨요`;
 }

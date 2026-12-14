@@ -20,13 +20,13 @@ import {
   uciToMove,
 } from '../chess/util';
 import { estimateRating, gameAccuracy, moveAccuracy, winFor } from './winprob';
-import { describeMove, threatenedPiece, threatenedSquares } from './purpose';
+import { couldEscape, describeMove, threatenedPiece, threatenedSquares } from './purpose';
 import { detectOpening, isBookPosition, openingNameAt } from './openings';
 import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach';
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 21;
+export const REVIEW_VERSION = 22;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -247,7 +247,7 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const th = threatenedPiece(m.before, mover);
     const hp = hangingPiece(m.after, mover);
     // 데스페라도: 잡힐 기물로 그보다 싼 기물이라도 잡아 오는 것(더 비싼 걸 잡으면 그냥 이득 보는 잡기)
-    const desperado = !!th && th.square === m.from && hp?.square === m.to && !!m.captured && VALUE[m.piece] > VALUE[m.captured];
+    const desperado = !!th && th.square === m.from && hp?.square === m.to && !!m.captured && VALUE[m.piece] > VALUE[m.captured] && !couldEscape(m.before, m.from as Square);
     if (desperado && m.captured) extra.desperado = { piece: m.piece, captured: m.captured };
     // 공격받던 기물을 어쩔 수 없이 옮기다 다른 기물을 내준 것은 희생이 아님
     else if (hp && !(th && th.square === m.from && !m.captured) && !threatenedSquares(m.before, mover).has(hp.square)) {

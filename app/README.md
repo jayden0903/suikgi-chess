@@ -11,7 +11,7 @@ npm run dev        # 개발 서버 http://localhost:5173
 npm run build      # dist/ 에 배포용 정적 파일 생성(아이콘 생성 포함)
 npm run preview    # 빌드 결과 확인 http://localhost:4173
 npm run typecheck
-npm test           # Vitest 약 190개(유틸·분류·엔진 큐·저장소·보드·Maia·강의/오프닝 검증·실제 엔진 리뷰)
+npm test           # Vitest 약 195개(유틸·분류·엔진 큐·저장소·보드·Maia·강의/오프닝 검증·실제 엔진 리뷰)
 ```
 
 ## iPhone(Safari)에 앱으로 설치하기
