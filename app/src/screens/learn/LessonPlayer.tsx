@@ -17,7 +17,7 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
   const step = lesson.steps[idx];
   const start = stepFen(step);
   const [fen, setFen] = useState(start);
-  const [last, setLast] = useState<[string, string] | null>(null);
+  const [last, setLast] = useState<[string, string] | null>(lesson.steps[0].last ?? null);
   const [phase, setPhase] = useState<Phase>(lesson.steps[0].task ? 'task' : 'read');
   const [msg, setMsg] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
     engine.cancel(TAG);
     const s = lesson.steps[i];
     setFen(stepFen(s));
-    setLast(null);
+    setLast(s.last ?? null);
     setPhase(s.task ? 'task' : 'read');
     setMsg('');
     setWrong(null);
@@ -70,7 +70,7 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
     setTimeout(() => {
       if (my !== token.current) return;
       setFen(before);
-      setLast(null);
+      setLast(step.last ?? null);
       setPhase('task');
     }, 800);
   }

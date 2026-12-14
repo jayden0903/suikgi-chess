@@ -1,5 +1,6 @@
 // 강의 콘텐츠(직접 작성). 모든 장면·정답은 tests/learn.test.ts에서 엔진으로 검증합니다.
 import { Chess } from 'chess.js';
+import { PUZZLE_LESSONS } from './puzzleLessons';
 
 export type Task =
   /** 정해진 수(들) 중 하나. free=true면 규칙 연습이라 엔진 최선 여부는 검사하지 않음 */
@@ -18,6 +19,8 @@ export interface Step {
   moves?: string;
   arrows?: [string, string][];
   marks?: string[];
+  /** 직전 수(상대가 방금 둔 수) 강조 */
+  last?: [string, string];
   /** ▶로 보여줄 수순(UCI) */
   demo?: string[];
   task?: Task;
@@ -33,7 +36,7 @@ export interface Lesson {
 
 export const LESSON_CATS = ['기초', '전술', '기본 체크메이트', '엔드게임', '오프닝 원칙'] as const;
 
-export const LESSONS: Lesson[] = [
+const BASE_LESSONS: Lesson[] = [
   // ───────── 기초 ─────────
   {
     id: 'moves',
@@ -393,6 +396,9 @@ export const LESSONS: Lesson[] = [
     ],
   },
 ];
+
+/** 직접 쓴 강의 + Lichess 퍼즐로 만든 전술·패턴 강의 */
+export const LESSONS: Lesson[] = [...BASE_LESSONS, ...PUZZLE_LESSONS];
 
 /** 단계의 시작 FEN */
 export function stepFen(s: Step): string {
