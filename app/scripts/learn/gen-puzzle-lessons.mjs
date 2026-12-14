@@ -54,11 +54,12 @@ function stepFor(id, prompt) {
   return {
     fen: start,
     task: mate
-      ? { kind: 'mate', prompt: `${side}: ${prompt}`, success: `정답! ${sans[0]}.` }
-      : { kind: 'move', answers: [moves[1]], prompt: `${side}: ${prompt}`, success: `정답! ${sans[0]}.${rest}` },
+      ? { kind: 'mate', prompt: `${side}: ${prompt}`, success: `${sans[0]} — 체크메이트!` }
+      : { kind: 'move', answers: [moves[1]], prompt: `${side}: ${prompt}`, success: `${sans[0]}.${rest}` },
     rating,
     id,
     last: [moves[0].slice(0, 2), moves[0].slice(2, 4)],
+    follow: moves.slice(2),
   };
 }
 
@@ -69,6 +70,7 @@ const out = LESSONS.map(([id, cat, title, summary, intro, ids, prompt]) => {
       text: k === 0 ? intro : `예제 ${k + 1} (Lichess 퍼즐 ${s.id}, 레이팅 ${s.rating}). 노란 칸이 상대가 방금 둔 수예요.`,
       fen: s.fen,
       last: s.last,
+      ...(s.follow.length ? { follow: s.follow } : {}),
       task: s.task,
     };
   });

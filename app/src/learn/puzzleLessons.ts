@@ -15,13 +15,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "b6",
           "a6"
         ],
+        "follow": [
+          "g2g1",
+          "f2f3"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "b2f2"
           ],
           "prompt": "흑: 지키는 기물을 떼어내는 수를 찾으세요.",
-          "success": "정답! Rxf2+. 이어서 Kg1 Rxf3로 마무리돼요."
+          "success": "Rxf2+. 이어서 Kg1 Rxf3로 마무리돼요."
         }
       },
       {
@@ -31,13 +35,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d4",
           "c4"
         ],
+        "follow": [
+          "c4d3",
+          "c6d5"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "a2a4"
           ],
           "prompt": "흑: 지키는 기물을 떼어내는 수를 찾으세요.",
-          "success": "정답! Ra4+. 이어서 Kd3 Kxd5로 마무리돼요."
+          "success": "Ra4+. 이어서 Kd3 Kxd5로 마무리돼요."
         }
       },
       {
@@ -47,13 +55,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "e5",
           "e4"
         ],
+        "follow": [
+          "c8d7",
+          "a7b7"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "d6d7"
           ],
           "prompt": "백: 지키는 기물을 떼어내는 수를 찾으세요.",
-          "success": "정답! d7+. 이어서 Kxd7 Kxb7로 마무리돼요."
+          "success": "d7+. 이어서 Kxd7 Kxb7로 마무리돼요."
         }
       }
     ]
@@ -71,13 +83,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "a8",
           "d8"
         ],
+        "follow": [
+          "h8h7",
+          "d1h5"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "h3h7"
           ],
           "prompt": "백: 상대를 나쁜 칸으로 끌어들이는 수를 찾으세요.",
-          "success": "정답! Rxh7+. 이어서 Kxh7 Qh5#로 메이트!"
+          "success": "Rxh7+. 이어서 Kxh7 Qh5#로 메이트!"
         }
       },
       {
@@ -87,13 +103,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "e8",
           "f8"
         ],
+        "follow": [
+          "g8f8",
+          "g6f7"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "f1f8"
           ],
           "prompt": "백: 상대를 나쁜 칸으로 끌어들이는 수를 찾으세요.",
-          "success": "정답! Rxf8+. 이어서 Kxf8 Qf7#로 메이트!"
+          "success": "Rxf8+. 이어서 Kxf8 Qf7#로 메이트!"
         }
       },
       {
@@ -103,13 +123,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "e3",
           "g3"
         ],
+        "follow": [
+          "g1f1",
+          "d8d1"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "c4f1"
           ],
           "prompt": "흑: 상대를 나쁜 칸으로 끌어들이는 수를 찾으세요.",
-          "success": "정답! Qxf1+. 이어서 Kxf1 Rd1#로 메이트!"
+          "success": "Qxf1+. 이어서 Kxf1 Rd1#로 메이트!"
         }
       }
     ]
@@ -127,13 +151,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "f2",
           "e2"
         ],
+        "follow": [
+          "d1c2",
+          "a3c2"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "c3c2"
           ],
           "prompt": "흑: 갇힌 기물을 노리는 수를 찾으세요.",
-          "success": "정답! c2. 이어서 Bxc2 Nxc2로 마무리돼요."
+          "success": "c2. 이어서 Bxc2 Nxc2로 마무리돼요."
         }
       },
       {
@@ -143,13 +171,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d4",
           "g7"
         ],
+        "follow": [
+          "g7f6",
+          "g4f6"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "e7f6"
           ],
           "prompt": "흑: 갇힌 기물을 노리는 수를 찾으세요.",
-          "success": "정답! Bf6. 이어서 Qxf6 Nxf6로 마무리돼요."
+          "success": "Bf6. 이어서 Qxf6 Nxf6로 마무리돼요."
         }
       }
     ]
@@ -167,13 +199,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d1",
           "d5"
         ],
+        "follow": [
+          "b2c3",
+          "d8d5"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "f6c3"
           ],
           "prompt": "흑: 바로 되잡지 말고 더 강한 수를 찾으세요.",
-          "success": "정답! Bxc3+. 이어서 bxc3 Qxd5로 마무리돼요."
+          "success": "Bxc3+. 이어서 bxc3 Qxd5로 마무리돼요."
         }
       },
       {
@@ -183,13 +219,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "g2",
           "d5"
         ],
+        "follow": [
+          "b2c3",
+          "d8d5"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "f6c3"
           ],
           "prompt": "흑: 바로 되잡지 말고 더 강한 수를 찾으세요.",
-          "success": "정답! Bxc3+. 이어서 bxc3 Qxd5로 마무리돼요."
+          "success": "Bxc3+. 이어서 bxc3 Qxd5로 마무리돼요."
         }
       },
       {
@@ -199,13 +239,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d8",
           "d1"
         ],
+        "follow": [
+          "g8h8",
+          "e1d1"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "f4f7"
           ],
           "prompt": "백: 바로 되잡지 말고 더 강한 수를 찾으세요.",
-          "success": "정답! Qxf7+. 이어서 Kh8 Rxd1로 마무리돼요."
+          "success": "Qxf7+. 이어서 Kh8 Rxd1로 마무리돼요."
         }
       }
     ]
@@ -223,13 +267,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d7",
           "c7"
         ],
+        "follow": [
+          "h8h7",
+          "d8h8"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "d4d8"
           ],
           "prompt": "백: 더블 체크(또는 그것으로 이어지는 수)를 찾으세요.",
-          "success": "정답! Rd8+. 이어서 Kh7 Rh8#로 메이트!"
+          "success": "Rd8+. 이어서 Kh7 Rh8#로 메이트!"
         }
       },
       {
@@ -242,7 +290,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
         "task": {
           "kind": "mate",
           "prompt": "흑: 더블 체크(또는 그것으로 이어지는 수)를 찾으세요.",
-          "success": "정답! Nd3#."
+          "success": "Nd3# — 체크메이트!"
         }
       },
       {
@@ -255,7 +303,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
         "task": {
           "kind": "mate",
           "prompt": "백: 더블 체크(또는 그것으로 이어지는 수)를 찾으세요.",
-          "success": "정답! Bxc6#."
+          "success": "Bxc6# — 체크메이트!"
         }
       }
     ]
@@ -273,13 +321,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d4",
           "f3"
         ],
+        "follow": [
+          "g2f3",
+          "d6h2"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "e5f3"
           ],
           "prompt": "흑: 길을 열거나 기물 너머를 노리는 수를 찾으세요.",
-          "success": "정답! Nxf3+. 이어서 gxf3 Qh2#로 메이트!"
+          "success": "Nxf3+. 이어서 gxf3 Qh2#로 메이트!"
         }
       },
       {
@@ -289,13 +341,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "c4",
           "f1"
         ],
+        "follow": [
+          "f4f1",
+          "f8f1"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "e1f1"
           ],
           "prompt": "흑: 길을 열거나 기물 너머를 노리는 수를 찾으세요.",
-          "success": "정답! Qxf1+. 이어서 Rxf1 Rxf1#로 메이트!"
+          "success": "Qxf1+. 이어서 Rxf1 Rxf1#로 메이트!"
         }
       },
       {
@@ -305,13 +361,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d1",
           "a4"
         ],
+        "follow": [
+          "a5a4",
+          "a8a4"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "d7a4"
           ],
           "prompt": "흑: 길을 열거나 기물 너머를 노리는 수를 찾으세요.",
-          "success": "정답! Qxa4. 이어서 Rxa4 Rxa4로 마무리돼요."
+          "success": "Qxa4. 이어서 Rxa4 Rxa4로 마무리돼요."
         }
       }
     ]
@@ -332,7 +392,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
         "task": {
           "kind": "mate",
           "prompt": "백: 폰을 승격시키는(또는 그 길을 여는) 수를 찾으세요.",
-          "success": "정답! exd8=Q#."
+          "success": "exd8=Q# — 체크메이트!"
         }
       },
       {
@@ -342,13 +402,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "h8",
           "a8"
         ],
+        "follow": [
+          "c6c7",
+          "h1a8"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "h2h1q"
           ],
           "prompt": "흑: 폰을 승격시키는(또는 그 길을 여는) 수를 찾으세요.",
-          "success": "정답! h1=Q+. 이어서 Kc7 Qxa8로 마무리돼요."
+          "success": "h1=Q+. 이어서 Kc7 Qxa8로 마무리돼요."
         }
       },
       {
@@ -358,13 +422,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "b4",
           "b5"
         ],
+        "follow": [
+          "e8g6",
+          "d2d1q"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "d3d2"
           ],
           "prompt": "흑: 폰을 승격시키는(또는 그 길을 여는) 수를 찾으세요.",
-          "success": "정답! d2. 이어서 Bg6 d1=Q로 마무리돼요."
+          "success": "d2. 이어서 Bg6 d1=Q로 마무리돼요."
         }
       }
     ]
@@ -382,13 +450,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "b4",
           "a5"
         ],
+        "follow": [
+          "a5a6",
+          "g5g4"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "g6g5"
           ],
           "prompt": "흑: 상대의 위협을 막는 최선의 수를 찾으세요.",
-          "success": "정답! g5. 이어서 Kxa6 g4로 마무리돼요."
+          "success": "g5. 이어서 Kxa6 g4로 마무리돼요."
         }
       },
       {
@@ -398,13 +470,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "b2",
           "d4"
         ],
+        "follow": [
+          "d4c4",
+          "b4c4"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "c2c4"
           ],
           "prompt": "흑: 상대의 위협을 막는 최선의 수를 찾으세요.",
-          "success": "정답! Rc4. 이어서 Qxc4+ Kxc4로 마무리돼요."
+          "success": "Rc4. 이어서 Qxc4+ Kxc4로 마무리돼요."
         }
       },
       {
@@ -414,13 +490,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "d8",
           "d7"
         ],
+        "follow": [
+          "d7e7",
+          "f7e7"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "e2e7"
           ],
           "prompt": "흑: 상대의 위협을 막는 최선의 수를 찾으세요.",
-          "success": "정답! Re7. 이어서 Qxe7+ Kxe7로 마무리돼요."
+          "success": "Re7. 이어서 Qxe7+ Kxe7로 마무리돼요."
         }
       }
     ]
@@ -438,13 +518,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "c1",
           "e1"
         ],
+        "follow": [
+          "c4f1",
+          "e1f1"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "e8e1"
           ],
           "prompt": "흑: 메이트(또는 메이트로 이어지는 첫 수)를 찾으세요.",
-          "success": "정답! Rxe1+. 이어서 Bf1 Rxf1#로 메이트!"
+          "success": "Rxe1+. 이어서 Bf1 Rxf1#로 메이트!"
         }
       },
       {
@@ -454,13 +538,17 @@ export const PUZZLE_LESSONS: Lesson[] = [
           "a1",
           "a2"
         ],
+        "follow": [
+          "h4a4",
+          "a6a4"
+        ],
         "task": {
           "kind": "move",
           "answers": [
             "e6a6"
           ],
           "prompt": "흑: 메이트(또는 메이트로 이어지는 첫 수)를 찾으세요.",
-          "success": "정답! Ra6+. 이어서 Qa4 Rxa4#로 메이트!"
+          "success": "Ra6+. 이어서 Qa4 Rxa4#로 메이트!"
         }
       },
       {
@@ -473,7 +561,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
         "task": {
           "kind": "mate",
           "prompt": "백: 메이트(또는 메이트로 이어지는 첫 수)를 찾으세요.",
-          "success": "정답! Re8#."
+          "success": "Re8# — 체크메이트!"
         }
       },
       {
@@ -486,7 +574,7 @@ export const PUZZLE_LESSONS: Lesson[] = [
         "task": {
           "kind": "mate",
           "prompt": "백: 메이트(또는 메이트로 이어지는 첫 수)를 찾으세요.",
-          "success": "정답! Rg6#."
+          "success": "Rg6# — 체크메이트!"
         }
       }
     ]

@@ -127,6 +127,25 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
     }
   }
 
+  /** 성공 뒤 이어지는 수순을 지금 보드에서 재생 */
+  function playFollow() {
+    if (!step.follow?.length) return;
+    const my = token.current;
+    let f = fen;
+    step.follow.forEach((u, i) =>
+      setTimeout(() => {
+        if (my !== token.current) return;
+        const c = new Chess(f);
+        const m = tryMove(c, u);
+        if (!m) return;
+        f = c.fen();
+        playForSan(m.san);
+        setFen(f);
+        setLast([m.from, m.to]);
+      }, 250 + i * 750),
+    );
+  }
+
   function playDemo() {
     if (!step.demo) return;
     reset();
@@ -233,6 +252,11 @@ export default function LessonPlayer({ lesson, onExit, onNextLesson }: { lesson:
                   {!t && msg && <p className="small muted">{msg}</p>}
                 </div>
                 <div className="rv-sec rv-actions">
+                  {phase === 'done' && step.follow?.length ? (
+                    <button className="btn sm" onClick={playFollow}>
+                      <IconPlayFill size={14} /> 이어서 보기
+                    </button>
+                  ) : null}
                   {step.demo && (
                     <button className="btn sm" onClick={playDemo}>
                       <IconPlayFill size={14} /> 보여주기

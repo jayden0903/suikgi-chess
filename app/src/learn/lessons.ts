@@ -21,6 +21,8 @@ export interface Step {
   marks?: string[];
   /** 직전 수(상대가 방금 둔 수) 강조 */
   last?: [string, string];
+  /** 정답 뒤 이어지는 수순(UCI): 성공하면 '이어서 보기'로 재생 */
+  follow?: string[];
   /** ▶로 보여줄 수순(UCI) */
   demo?: string[];
   task?: Task;
