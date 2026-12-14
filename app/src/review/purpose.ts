@@ -230,5 +230,72 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
     for (const row of c.board()) for (const p of row) if (p && p.type !== 'k' && p.type !== 'p') heavy++;
     return heavy <= 4 ? '킹을 중앙 쪽으로 활발하게 써요' : '킹을 미리 안전한 칸으로 옮겨요';
   }
+  // 전초기지: 상대 진영에서 내 폰이 지키고, 상대 폰이 다시는 쫓아낼 수 없는 칸
+  if ((m.piece === 'n' || m.piece === 'b') && outpost(c, m.to as Square, me)) return `${josa(piece, '을를')} 상대 폰이 쫓아낼 수 없는 ${m.to} 칸에 자리 잡아요`;
+  // 룩·퀸 겹치기
+  if ((m.piece === 'r' || m.piece === 'q') && m.from[0] !== m.to[0]) {
+    for (let r = 1; r <= 8; r++) {
+      const sq = (m.to[0] + r) as Square;
+      if (sq === m.to) continue;
+      const p = c.get(sq);
+      if (p && p.color === me && (p.type === 'r' || p.type === 'q') && !(p.type === 'q' && m.piece === 'q') && clearBetween(c, sq, m.to as Square))
+        return `${m.to[0]}줄에 ${m.piece === 'r' && p.type === 'r' ? '룩 두 개를' : '룩과 퀸을'} 겹쳐 힘을 모아요`;
+    }
+  }
+  // 예방: 폰으로 상대 기물이 오려던 칸을 막음 (예: h3으로 비숍의 g4를 막기)
+  if (m.piece === 'p') {
+    const fl = flipTurn(fen);
+    if (fl) {
+      const theirs = new Chess(fl).moves({ verbose: true }).filter((x) => x.piece !== 'p' && x.piece !== 'k' && !x.captured);
+      const covered = c.attackers.bind(c);
+      const blocked = theirs.find((x) => {
+        const pawnAtk = covered(x.to as Square, me).some((a) => a === m.to);
+        return pawnAtk && !new Chess(fen).attackers(x.to as Square, me).some((a) => before.get(a)?.type === 'p');
+      });
+      if (blocked) return `상대 ${josa(PIECE_KO[blocked.piece], '이가')} ${blocked.to} 칸으로 오지 못하게 미리 막아요`;
+    }
+    if (m.to[1] === (me === 'w' ? '5' : '4') || m.to[1] === (me === 'w' ? '6' : '3')) return '폰을 밀어 공간을 넓혀요';
+  }
+  // 활동 범위: 기물이 움직일 수 있는 칸이 크게 늘어남
+  if (m.piece !== 'p') {
+    const reach = (b: Chess, sq: Square) => {
+      let n = 0;
+      for (const f of 'abcdefgh')
+        for (let r = 1; r <= 8; r++) {
+          const t = (f + r) as Square;
+          const occ = b.get(t);
+          if (occ && occ.color === me) continue;
+          if (b.attackers(t, me).includes(sq)) n++;
+        }
+      return n;
+    };
+    const a = reach(before, m.from as Square),
+      b = reach(c, m.to as Square);
+    if (b - a >= 3) return `${josa(piece, '이가')} 움직일 수 있는 칸을 늘려요 (${a}칸 → ${b}칸)`;
+  }
   return `${josa(piece, '을를')} 더 좋은 자리로 옮겨요`;
+}
+
+/** sq가 상대 진영 칸이고, 내 폰이 지키며, 상대 폰이 앞으로 와서 공격할 수 없는지 */
+function outpost(c: Chess, sq: Square, me: Color): boolean {
+  const f = sq.charCodeAt(0) - 97,
+    r = parseInt(sq[1], 10);
+  if (me === 'w' ? r < 4 || r > 6 : r < 3 || r > 5) return false;
+  if (!c.attackers(sq, me).some((a) => c.get(a)?.type === 'p')) return false;
+  for (const df of [-1, 1]) {
+    const nf = f + df;
+    if (nf < 0 || nf > 7) continue;
+    for (let rr = 1; rr <= 8; rr++) {
+      const p = c.get((String.fromCharCode(97 + nf) + rr) as Square);
+      if (p && p.type === 'p' && p.color !== me && (me === 'w' ? rr > r : rr < r)) return false;
+    }
+  }
+  return true;
+}
+
+function clearBetween(c: Chess, a: Square, b: Square): boolean {
+  const lo = Math.min(+a[1], +b[1]),
+    hi = Math.max(+a[1], +b[1]);
+  for (let r = lo + 1; r < hi; r++) if (c.get((a[0] + r) as Square)) return false;
+  return true;
 }

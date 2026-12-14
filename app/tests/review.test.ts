@@ -254,3 +254,15 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     });
   });
 });
+
+describe('조용한 수의 구체적 목적', () => {
+  it('h3: 비숍이 g4로 오지 못하게 막기', () => {
+    const d = describeMove('r2qkbnr/ppp1pppp/2n5/3p1b2/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3', ['h2h3'], 0);
+    expect(d.text).toContain('g4');
+  });
+  it('전초기지 나이트', () => {
+    // 백 나이트 c3→d5: e4 폰이 지키고, 흑 c·e 폰이 없음
+    const d = describeMove('r4rk1/pp3ppp/3p4/8/4P3/2N5/PPP2PPP/R4RK1 w - - 0 15', ['c3d5'], 0);
+    expect(d.text).toContain('쫓아낼 수 없는 d5');
+  });
+});
