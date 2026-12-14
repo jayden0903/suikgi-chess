@@ -81,6 +81,28 @@ describe('Board', () => {
     expect(onMove).toHaveBeenCalledWith('g1f3');
   });
 
+  it('회귀: 천천히 조금씩 끌어도(이벤트마다 2px) 드래그로 인식되어 수가 두어짐', () => {
+    const onMove = vi.fn();
+    const { container } = render(<Board fen={START} orientation="w" interactive onMove={onMove} />);
+    const el = board(container);
+    const s = at('e2');
+    fireEvent.pointerDown(el, s);
+    for (let dy = 2; dy <= 200; dy += 2) fireEvent.pointerMove(el, { ...s, clientY: s.clientY - dy });
+    fireEvent.pointerUp(el, at('e4'));
+    expect(onMove).toHaveBeenCalledWith('e2e4');
+  });
+
+  it('짧게 움직여 바로 옆 칸에 놓아도 수가 두어짐', () => {
+    const onMove = vi.fn();
+    const { container } = render(<Board fen={START} orientation="w" interactive onMove={onMove} />);
+    const el = board(container);
+    // e2 칸 위쪽 끝에서 눌러 e3 칸 아래쪽 끝에 놓기(약 3px 이동)
+    fireEvent.pointerDown(el, { clientX: 450, clientY: 601, pointerId: 1, button: 0 });
+    fireEvent.pointerMove(el, { clientX: 450, clientY: 599, pointerId: 1, button: 0 });
+    fireEvent.pointerUp(el, { clientX: 450, clientY: 598, pointerId: 1, button: 0 });
+    expect(onMove).toHaveBeenCalledWith('e2e3');
+  });
+
   it('흑 시점(뒤집힌 보드)에서도 좌표 변환이 맞음', () => {
     const onMove = vi.fn();
     const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';

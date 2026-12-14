@@ -1952,3 +1952,173 @@ button.mv:hover {
 a.btn {
   text-decoration: none;
 }
+
+/* ---------- 학습 ---------- */
+.learn-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 14px;
+  max-width: 980px;
+}
+.learn-hero {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  border: 0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: linear-gradient(135deg, #2f3b25, #262421 70%);
+  box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.25);
+  position: relative;
+}
+.learn-hero b {
+  font-size: 19px;
+}
+.learn-go {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-radius: 8px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.learn-sec h3 {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 800;
+  margin: 0 0 8px;
+  letter-spacing: 0.02em;
+}
+.learn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+.learn-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  border: 0;
+  border-radius: 10px;
+  padding: 11px 12px;
+  background: var(--panel);
+  min-width: 0;
+}
+.learn-item:hover {
+  background: var(--panel2);
+}
+.learn-mark {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--panel2);
+  font: 800 12px var(--num);
+  color: var(--ink2);
+}
+.learn-mark.side.w {
+  background: #e8e4dc;
+  color: #2a2825;
+}
+.learn-mark.side.b {
+  background: #11100f;
+  color: #ddd;
+  box-shadow: inset 0 0 0 1px #3a3734;
+}
+.learn-item.done .learn-mark {
+  background: var(--green);
+  color: #fff;
+}
+.learn-txt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.learn-txt b {
+  font-size: 14.5px;
+}
+.learn-txt .tiny {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mastery {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--panel2);
+  margin-top: 4px;
+  overflow: hidden;
+}
+.mastery i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.lesson-steps {
+  display: flex;
+  gap: 4px;
+  padding: 12px 14px 0;
+}
+.lesson-steps i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--panel2);
+}
+.lesson-steps i.done {
+  background: var(--green);
+}
+.lesson-steps i.cur {
+  background: #b9b6b0;
+}
+.lesson-text {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.task-box {
+  display: grid;
+  gap: 4px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: var(--panel2);
+  border-left: 3px solid #b9b6b0;
+  font-size: 14px;
+}
+.task-box > span {
+  color: var(--ink2);
+}
+.task-box.ok {
+  border-left-color: var(--green);
+  background: rgba(129, 182, 76, 0.12);
+}
+.task-box.ok b {
+  color: var(--green);
+}
+.task-box.bad {
+  border-left-color: #d7413b;
+}
+@media (max-width: 860px) {
+  .learn-go {
+    position: static;
+    transform: none;
+    justify-self: start;
+    margin-top: 6px;
+  }
+  .learn-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -5,16 +5,18 @@ import ReviewScreen from './screens/review/ReviewScreen';
 import AnalysisScreen from './screens/AnalysisScreen';
 import MoreScreen from './screens/MoreScreen';
 import PuzzleScreen from './screens/PuzzleScreen';
+import LearnScreen from './screens/LearnScreen';
 import { engine } from './engine/stockfish';
 import { installAudioUnlock } from './chess/sound';
-import { IconAnalysis, IconPlay, IconPuzzle, IconReview, IconStats } from './ui/icons';
+import { IconAnalysis, IconBook, IconPlay, IconPuzzle, IconReview, IconStats } from './ui/icons';
 import { Toaster } from './ui/toast';
 
 const TABS: { id: Tab; label: string; Icon: ComponentType<{ size?: number }> }[] = [
   { id: 'play', label: '대국', Icon: IconPlay },
+  { id: 'puzzles', label: '퍼즐', Icon: IconPuzzle },
+  { id: 'learn', label: '학습', Icon: IconBook },
   { id: 'review', label: '리뷰', Icon: IconReview },
   { id: 'analysis', label: '분석', Icon: IconAnalysis },
-  { id: 'puzzles', label: '퍼즐', Icon: IconPuzzle },
   { id: 'more', label: '기록', Icon: IconStats },
 ];
 
@@ -79,6 +81,10 @@ export default function App() {
             <AnalysisScreen active={tab === 'analysis'} />
           </div>
           {tab === 'puzzles' && <PuzzleScreen />}
+          {/* 학습도 진행 중인 강의를 잃지 않도록 유지 */}
+          <div hidden={tab !== 'learn'}>
+            <LearnScreen />
+          </div>
           {tab === 'more' && <MoreScreen />}
         </main>
       </div>

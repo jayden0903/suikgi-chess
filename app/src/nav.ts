@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { Color } from 'chess.js';
 
-export type Tab = 'play' | 'review' | 'analysis' | 'puzzles' | 'more';
+export type Tab = 'play' | 'review' | 'analysis' | 'puzzles' | 'learn' | 'more';
 
 /** 리뷰 등에서 "이 장면부터 봇과 두기" 요청 */
 export interface PlayRequest {

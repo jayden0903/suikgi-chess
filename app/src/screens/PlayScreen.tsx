@@ -188,7 +188,7 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
           </div>
         )}
         <div className="moves">
-          <div className="moves-head">{opening ?? (c.startFen ? '리뷰 장면에서 시작' : '시작 포지션')}</div>
+          <div className="moves-head">{opening ?? (c.startFen ? '지정한 장면에서 시작' : '시작 포지션')}</div>
           <div className="move-list short" ref={listRef}>
             {rows.map((r) => (
               <div className="move-row" key={r.no}>

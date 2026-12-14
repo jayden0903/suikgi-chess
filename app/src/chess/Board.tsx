@@ -46,6 +46,8 @@ function toGrid(sq: string, orientation: Color) {
 
 interface Drag {
   from: Square;
+  sx: number; // 처음 닿은 위치(드래그 판정 기준)
+  sy: number;
   x: number;
   y: number;
   moved: boolean;
@@ -67,7 +69,13 @@ export default function Board(props: BoardProps) {
   const movable = interactive && (props.moveColor ?? turn) === turn;
 
   const [selected, setSelected] = useState<Square | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  // 드래그 상태: ref가 진짜 값(빠른 연속 이벤트에서도 최신), state는 고스트 그리기용
+  const dragRef = useRef<Drag | null>(null);
+  const [drag, setDragState] = useState<Drag | null>(null);
+  const setDrag = (d: Drag | null) => {
+    dragRef.current = d;
+    setDragState(d);
+  };
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null);
   const [anim, setAnim] = useState<{ to: string; dx: number; dy: number; id: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -158,7 +166,7 @@ export default function Board(props: BoardProps) {
     if (movable && p && p.color === turn) {
       setSelected(sq);
       const { x, y } = relPos(e.clientX, e.clientY);
-      setDrag({ from: sq, x, y, moved: false, wasSelected: selected === sq });
+      setDrag({ from: sq, sx: x, sy: y, x, y, moved: false, wasSelected: selected === sq });
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } else {
       setSelected(null);
@@ -166,10 +174,16 @@ export default function Board(props: BoardProps) {
   }
 
   function onPointerMove(e: RPointerEvent<HTMLDivElement>) {
-    if (!drag) return;
+    const d = dragRef.current;
+    if (!d) return;
     const { x, y } = relPos(e.clientX, e.clientY);
-    const moved = drag.moved || Math.hypot(x - drag.x, y - drag.y) > 6;
-    setDrag({ ...drag, x, y, moved });
+    // 처음 닿은 위치에서 4px 넘게 움직이면 드래그(직전 이벤트 기준이면 천천히 끌 때 영영 드래그가 안 됨)
+    const moved = d.moved || Math.hypot(x - d.sx, y - d.sy) > 4;
+    if (!moved) {
+      dragRef.current = { ...d, x, y };
+      return;
+    }
+    setDrag({ ...d, x, y, moved });
   }
 
   function onPointerUp(e: RPointerEvent<HTMLDivElement>) {
@@ -191,13 +205,16 @@ export default function Board(props: BoardProps) {
       });
       return;
     }
-    if (!drag) return;
+    const d = dragRef.current;
+    if (!d) return;
     const sq = squareAt(e.clientX, e.clientY);
-    const d = drag;
     setDrag(null);
-    if (d.moved) {
-      if (sq && sq !== d.from) attempt(d.from, sq, true);
-    } else if (d.wasSelected) setSelected(null);
+    // 다른 칸에서 손을 떼면 이동 거리와 상관없이 수로 처리
+    if (sq && sq !== d.from) {
+      attempt(d.from, sq, d.moved);
+      return;
+    }
+    if (!d.moved && d.wasSelected) setSelected(null);
   }
 
   const squares = [];

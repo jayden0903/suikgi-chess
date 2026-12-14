@@ -181,3 +181,14 @@ export const IconMore = (p: P) => (
     <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
   </I>
 );
+export const IconBook = (p: P) => (
+  <I {...p}>
+    <path d="M4 5.5c2.7-1.2 5.3-1.1 8 .6 2.7-1.7 5.3-1.8 8-.6v13c-2.7-1.2-5.3-1.1-8 .6-2.7-1.7-5.3-1.8-8-.6z" />
+    <path d="M12 6.1v13" />
+  </I>
+);
+export const IconCheck = (p: P) => (
+  <I {...p}>
+    <path d="M5 12.5l4.2 4L19 7" />
+  </I>
+);
