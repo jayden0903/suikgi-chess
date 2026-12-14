@@ -1993,3 +1993,19 @@ button.mv:hover {
     font-size: 18px;
   }
 }
+.next-btn {
+  width: 100%;
+  min-height: 50px;
+  font-size: 16px;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+.next-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 88%, var(--accent));
+}
+.next-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}

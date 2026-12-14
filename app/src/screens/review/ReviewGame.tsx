@@ -6,6 +6,7 @@ import { AnalysisCancelled, analyzeGame, parseGame, REVIEW_VERSION } from '../..
 import { buildLessons } from '../../review/coach';
 import { judgeMove } from '../../review/attempt';
 import { BAD_CLS, type Cls, type GameReview, type MoveReview } from '../../review/types';
+import { stopPlies } from '../../review/classify';
 import { formatScore } from '../../review/winprob';
 import { josa, uciToMove } from '../../chess/util';
 import { play, playForSan } from '../../chess/sound';
@@ -38,7 +39,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   const [view, setView] = useState<'summary' | 'moves'>(initialPly ? 'moves' : 'summary');
   const [mode, setMode] = useState<Mode>({ kind: 'normal' });
   const [orientation, setOrientation] = useState<Color>('w');
-  const [autoplay, setAutoplay] = useState(false);
+  const [playTo, setPlayTo] = useState<number | null>(null); // 재생 중이면 멈출 수(ply)
   const alive = useRef(true);
   const runId = useRef(0); // 분석 실행마다 증가 → 이전 실행의 결과는 버림
   const retryToken = useRef(0);
@@ -118,21 +119,35 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     [n, ply, parsed],
   );
 
-  // 자동 재생: 1.2초마다 한 수씩, 끝에서 멈춤
+  // 재생: 평범한 수는 빠르게 지나가고, 다음 "짚어볼 수"(실수·묘수·정석 끝 등)에서 멈춤
+  const stops = useMemo(() => (review ? stopPlies(review.moves) : []), [review]);
   useEffect(() => {
-    if (!autoplay) return;
-    if (ply >= n) {
-      setAutoplay(false);
+    if (playTo === null) return;
+    if (ply >= playTo) {
+      setPlayTo(null);
       return;
     }
-    const t = setTimeout(() => go(ply + 1), ply === 0 ? 400 : 1200);
+    const t = setTimeout(() => go(ply + 1), 320);
     return () => clearTimeout(t);
-  }, [autoplay, ply, n, go]);
-  const toggleAutoplay = () => {
-    if (!autoplay && ply >= n) go(0);
+  }, [playTo, ply, go]);
+  const playing = playTo !== null;
+  const nextStop = (from: number) => stops.find((p) => p > from) ?? n;
+  const playNext = () => {
     setView('moves');
-    setAutoplay((a) => !a);
+    if (playing) return setPlayTo(null);
+    if (ply >= n) {
+      go(0);
+      setPlayTo(nextStop(0));
+    } else setPlayTo(nextStop(ply));
   };
+  /** 사용자가 직접 이동하면 재생 중지 */
+  const jump = useCallback(
+    (p: number) => {
+      setPlayTo(null);
+      go(p);
+    },
+    [go],
+  );
 
   const lineData = useMemo(() => {
     if (!move?.bestLine.length) return null;
@@ -175,21 +190,22 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
         e.preventDefault();
         return;
       }
-      if (e.key === 'ArrowRight') go(ply + 1);
-      else if (e.key === 'ArrowLeft') go(ply - 1);
-      else if (e.key === 'Home') go(0);
-      else if (e.key === 'End') go(n);
+      if (e.key === 'ArrowRight') jump(ply + 1);
+      else if (e.key === 'ArrowLeft') jump(ply - 1);
+      else if (e.key === 'Home') jump(0);
+      else if (e.key === 'End') jump(n);
+      else if (e.key === ' ') playNext();
       else return;
       setView('moves');
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, ply, n, mode, setLine]);
+  }, [jump, ply, n, mode, setLine, playNext]);
 
   async function onRetryMove(uci: string) {
     if (!move) return;
-    setAutoplay(false);
+    setPlayTo(null);
     const token = ++retryToken.current;
     setMode({ kind: 'retry', checking: true });
     try {
@@ -274,25 +290,25 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   const accOf = (c: Color) => (review ? (c === 'w' ? review.white : review.black).accuracy.toFixed(1) : null);
   const showMoves = () => {
     setView('moves');
-    if (ply === 0 && review) go(review.keyMoments[0] ?? 1);
+    if (ply === 0 && review) jump(stops[0] ?? 1);
   };
   const playFromHere = (m: MoveReview) => nav.go('play', { fen: m.fenBefore, color: m.color });
 
   const controls = (
     <div className="rv-controls">
-      <button className="btn" onClick={() => go(0)} aria-label="처음">
+      <button className="btn" onClick={() => jump(0)} aria-label="처음">
         <IconFirst />
       </button>
-      <button className="btn" onClick={() => go(ply - 1)} aria-label="이전 수">
+      <button className="btn" onClick={() => jump(ply - 1)} aria-label="이전 수">
         <IconPrev />
       </button>
-      <button className={'btn play' + (autoplay ? ' on' : '')} onClick={toggleAutoplay} aria-label={autoplay ? '자동 재생 멈춤' : '자동 재생'}>
-        {autoplay ? <IconPause /> : <IconPlayFill />}
+      <button className={'btn play' + (playing ? ' on' : '')} onClick={playNext} aria-label={playing ? '멈춤' : '다음 짚어볼 수까지 재생'}>
+        {playing ? <IconPause /> : <IconPlayFill />}
       </button>
-      <button className="btn" onClick={() => go(ply + 1)} aria-label="다음 수">
+      <button className="btn" onClick={() => jump(ply + 1)} aria-label="다음 수">
         <IconNext />
       </button>
-      <button className="btn" onClick={() => go(n)} aria-label="마지막">
+      <button className="btn" onClick={() => jump(n)} aria-label="마지막">
         <IconLast />
       </button>
     </div>
@@ -354,7 +370,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
             <span className="player-name">{nameOf(orientation)}</span>
             {accOf(orientation) && <span className="acc-chip">{accOf(orientation)}</span>}
           </div>
-          {review && <MoveStrip review={review} ply={ply} go={go} />}
+          {review && <MoveStrip review={review} ply={ply} go={jump} />}
           <div className="desk-only">{controls}</div>
         </div>
 
@@ -378,12 +394,12 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
                 <button className="btn primary big" onClick={showMoves}>
                   <IconPlayFill size={18} /> 수별 리뷰 시작
                 </button>
-                <EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => (p !== ply && go(p), setView('moves'))} />
+                <EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => (p !== ply && jump(p), setView('moves'))} />
                 <Summary
                   rec={rec}
                   review={review}
                   onJump={(p) => {
-                    go(p);
+                    jump(p);
                     setView('moves');
                   }}
                   onChangeUser={changeUserColor}
@@ -404,11 +420,14 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
                 lineSans={lineData?.sans ?? null}
                 setMode={setMode}
                 setLine={setLine}
-                go={go}
+                go={jump}
+                onNext={playNext}
+                playing={playing}
+                atEnd={ply >= n}
                 nextBad={nextBad}
                 nextKey={nextKey}
                 onPlayFrom={playFromHere}
-                graph={<EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => p !== ply && go(p)} />}
+                graph={<EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => p !== ply && jump(p)} />}
               />
             ))}
         </aside>

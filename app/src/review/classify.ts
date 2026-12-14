@@ -36,3 +36,22 @@ export function mateFor(s: Score, c: Color): number | undefined {
 export function bucket(w: number): 0 | 1 | 2 {
   return w >= 0.7 ? 2 : w <= 0.3 ? 0 : 1;
 }
+
+/** 재생이 멈출 "짚어볼 만한" 분류 */
+export const STOP_CLS = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder'] as const;
+
+/**
+ * 재생 버튼이 멈추는 수(ply) 목록: 묘수·좋은 발견·부정확·실수·놓침·블런더,
+ * 오프닝 정석이 끝나는 수, 그리고 마지막 수.
+ */
+export function stopPlies(moves: { ply: number; cls: Cls }[]): number[] {
+  const out = new Set<number>();
+  let bookEnd = 0;
+  for (const m of moves) {
+    if (m.cls === 'book') bookEnd = m.ply;
+    if ((STOP_CLS as readonly string[]).includes(m.cls)) out.add(m.ply);
+  }
+  if (bookEnd > 0 && bookEnd < moves.length) out.add(bookEnd);
+  if (moves.length) out.add(moves[moves.length - 1].ply);
+  return [...out].sort((a, b) => a - b);
+}

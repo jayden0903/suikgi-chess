@@ -3,7 +3,7 @@ import { BAD_CLS, CLS_INFO, type GameReview, type MoveReview } from '../../revie
 import { moveLabel, sideName } from '../../chess/util';
 import { ClsIcon } from '../../ui/widgets';
 import Avatar, { COACH_AVATAR } from '../../ui/Avatar';
-import { IconArrow, IconClose, IconLine, IconNext, IconPlay, IconPrev, IconRetry } from '../../ui/icons';
+import { IconArrow, IconClose, IconLine, IconNext, IconPause, IconPlay, IconPlayFill, IconPrev, IconRetry } from '../../ui/icons';
 import type { Mode } from './ReviewGame';
 
 const pct = (w: number) => `${Math.round(w * 100)}%`;
@@ -41,6 +41,9 @@ export default function MovesPanel(p: {
   nextBad?: number;
   nextKey?: number;
   onPlayFrom: (m: MoveReview) => void;
+  onNext: () => void;
+  playing: boolean;
+  atEnd: boolean;
   graph: ReactNode;
 }) {
   const { review, ply, mode } = p;
@@ -68,7 +71,7 @@ export default function MovesPanel(p: {
               <>
                 <b className="cc-head">시작 포지션</b>
                 <p>{review.summary}</p>
-                <p className="muted small">재생 버튼을 누르거나 한 수씩 넘기며 코치 설명을 보세요.</p>
+                <p className="muted small">다음을 누르면 평범한 수는 빠르게 지나가고, 짚어볼 수(실수·묘수 등)에서 멈춰요.</p>
               </>
             )}
             {m && mode.kind !== 'retry' && <MoveExplain m={m} />}
@@ -148,7 +151,7 @@ export default function MovesPanel(p: {
               ) : (
                 <>
                   {BAD_CLS.includes(m.cls) && m.bestUci && (
-                    <button className="btn sm primary" onClick={() => p.setMode({ kind: 'retry' })}>
+                    <button className="btn sm" onClick={() => p.setMode({ kind: 'retry' })}>
                       <IconRetry size={16} /> 다시 두기
                     </button>
                   )}
@@ -165,20 +168,30 @@ export default function MovesPanel(p: {
             </div>
           )
         )}
+        {mode.kind !== 'retry' && (
+          <button className={'btn next-btn' + (p.playing ? ' on' : '')} onClick={p.onNext}>
+            {p.playing ? (
+              <>
+                <IconPause size={18} /> 멈춤
+              </>
+            ) : p.atEnd ? (
+              <>
+                <IconPlayFill size={18} /> 처음부터 다시
+              </>
+            ) : (
+              <>
+                다음 <IconPlayFill size={16} />
+              </>
+            )}
+          </button>
+        )}
       </div>
 
-      {(p.nextBad || p.nextKey) && (
+      {p.nextBad && (
         <div className="row wrap">
-          {p.nextBad && (
-            <button className="btn sm" onClick={() => p.go(p.nextBad!)}>
-              다음 내 실수 <IconArrow size={16} />
-            </button>
-          )}
-          {p.nextKey && (
-            <button className="btn sm" onClick={() => p.go(p.nextKey!)}>
-              다음 핵심 순간 <IconArrow size={16} />
-            </button>
-          )}
+          <button className="btn sm" onClick={() => p.go(p.nextBad!)}>
+            다음 내 실수로 <IconArrow size={16} />
+          </button>
         </div>
       )}
 

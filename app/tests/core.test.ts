@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { decisiveCapture, forkTargets, formatLine, hangingPiece, josa, materialBalance, pvMaterial, pvToSan } from '../src/chess/util';
 import { estimateRating, evalBarRatio, formatScore, gameAccuracy, moveAccuracy, winFor, winWhite } from '../src/review/winprob';
-import { bucket, clsFromLoss, mateFor, terminalScore } from '../src/review/classify';
+import { bucket, clsFromLoss, mateFor, stopPlies, terminalScore } from '../src/review/classify';
 import { detectOpening, invalidOpenings, isBookPosition, openingNameAt } from '../src/review/openings';
 import { cannotMate, localDate } from '../src/play/useBotGame';
 import { parseInfo } from '../src/engine/stockfish';
@@ -129,6 +129,16 @@ describe('분류 기준', () => {
     expect(mateFor({ mate: 3 }, 'b')).toBe(-3);
     expect(mateFor({ cp: 10 }, 'w')).toBeUndefined();
     expect([bucket(0.8), bucket(0.5), bucket(0.2)]).toEqual([2, 1, 0]);
+  });
+});
+
+describe('재생 멈춤 지점', () => {
+  it('정석 끝, 짚어볼 수(부정확 이상·묘수·좋은 발견), 마지막 수에서 멈추고 평범한 수는 건너뜀', () => {
+    const cls = ['book', 'book', 'book', 'best', 'good', 'inaccuracy', 'excellent', 'brilliant', 'best', 'blunder', 'good'] as const;
+    const moves = cls.map((c, i) => ({ ply: i + 1, cls: c }));
+    expect(stopPlies(moves)).toEqual([3, 6, 8, 10, 11]);
+    expect(stopPlies([])).toEqual([]);
+    expect(stopPlies([{ ply: 1, cls: 'book' }])).toEqual([1]); // 정석으로만 끝난 게임은 마지막 수 하나
   });
 });
 
