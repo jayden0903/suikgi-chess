@@ -26,7 +26,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 15;
+export const REVIEW_VERSION = 16;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 

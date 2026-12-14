@@ -186,7 +186,10 @@ export function summarize(moves: MoveReview[], white: SideSummary, black: SideSu
   if (!worst || worst.loss < 0.1) return `양쪽 모두 큰 실수 없이 둔 깔끔한 게임이었습니다. ${acc}${res}`;
   const who = sideName(worst.color);
   const opp = sideName(worst.color === 'w' ? 'b' : 'w');
-  return `${moveLabel(worst.fenBefore, worst.san)}(${who}의 ${CLS_INFO[worst.cls].ko})에서 흐름이 ${opp} 쪽으로 크게 넘어갔습니다. ${acc}${res}`;
+  // 그 장면의 최선 수와 하는 일(사실 항목의 '최선'에서)
+  const bf = worst.facts.find((f) => f.k === '최선');
+  const best = bf ? ` 그 장면의 최선은 ${bf.text.replace(/ · 승률 \d+%$/, '')}.` : worst.bestSan ? ` 그 장면의 최선은 ${worst.bestSan}.` : '';
+  return `${moveLabel(worst.fenBefore, worst.san)}(${who}의 ${CLS_INFO[worst.cls].ko})에서 흐름이 ${opp} 쪽으로 크게 넘어갔습니다.${best} ${acc}${res}`;
 }
 
 /** 사용자 기준 "이번 게임에서 배울 점" (최대 3개). 이번 게임의 실제 장면을 예로 듦 */

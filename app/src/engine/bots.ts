@@ -70,7 +70,7 @@ export const BOTS: Bot[] = [
     elo: 700,
     group: '입문',
     desc: '규칙은 다 알아요. 가끔 큰 실수를 합니다.',
-    cfg: { kind: 'maia', net: 1100, temp: 1.05, topP: 0.98, extra: { p: 0.05, maxLoss: 700 }, fallback: { kind: 'soft', depth: 2, multipv: 8, temp: 800, natW: 0.5, blunder: 0.265, maxLoss: 1000 } },
+    cfg: { kind: 'maia', net: 1100, temp: 1.15, topP: 0.98, extra: { p: 0.06, maxLoss: 700 }, fallback: { kind: 'soft', depth: 2, multipv: 8, temp: 800, natW: 0.5, blunder: 0.265, maxLoss: 1000 } },
     tempo: 2,
     talk: {
       start: ['안녕! 천천히 둬도 돼.', '오늘은 캐슬링을 꼭 해볼 거야.'],
@@ -106,7 +106,7 @@ export const BOTS: Bot[] = [
     elo: 1300,
     group: '중급',
     desc: '함정을 좋아하는 여우. 방심하면 당해요.',
-    cfg: { kind: 'maia', net: 1300, temp: 0.87, topP: 0.95, fallback: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 } },
+    cfg: { kind: 'maia', net: 1300, temp: 0.84, topP: 0.95, fallback: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 } },
     tempo: 2.6,
     talk: {
       start: ['후후, 함정 조심해.', '네가 어떤 수를 둘지 궁금한걸.'],
