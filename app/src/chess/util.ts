@@ -163,9 +163,31 @@ export function forkTargets(chess: Chess, square: Square): { square: Square; pie
         continue;
       }
       if (VALUE[p.type] < 3) continue;
-      // 의미 있는 표적: 공격하는 기물보다 비싸거나(나이트는 같은 값도), 지켜지지 않은 기물
+      // 의미 있는 표적: 공격하는 기물보다 비싸거나(나이트는 같은 값도), 지켜지지 않은 기물. 킹이 포크할 때는 안 지켜진 것만
       const defended = chess.attackers(p.square, opp).length > 0;
-      if (VALUE[p.type] > VALUE[me.type] || (me.type === 'n' && VALUE[p.type] >= 3) || !defended) out.push({ square: p.square, piece: p.type });
+      const worth = me.type === 'k' ? !defended : VALUE[p.type] > VALUE[me.type] || (me.type === 'n' && VALUE[p.type] >= 3) || !defended;
+      if (worth) out.push({ square: p.square, piece: p.type });
+    }
+  }
+  // 표적을 실제로 잡을 수 있어야 함(포크한 기물이 핀에 묶였으면 아님): 차례를 내게 돌린 국면에서 확인
+  if (out.length >= 2) {
+    const f = chess.fen().split(' ');
+    f[1] = me.color;
+    f[3] = '-';
+    let mine: Square[] | null = null;
+    try {
+      mine = new Chess(f.join(' '), { skipValidation: true })
+        .moves({ square, verbose: true })
+        .filter((m) => m.captured)
+        .map((m) => m.to as Square);
+    } catch {
+      mine = null;
+    }
+    if (mine) {
+      const can = mine;
+      const kept = out.filter((t) => t.piece === 'k' || can.includes(t.square));
+      out.length = 0;
+      out.push(...kept);
     }
   }
   // 포크한 기물을 상대가 그냥 이득 보며 잡을 수 있으면 포크가 아님(체크여도 그 기물을 잡아 체크를 풀 수 있으면 같음)
@@ -219,6 +241,26 @@ export function decisiveCapture(
 }
 
 /**
+ * sq의 기물을 (차례인) 상대가 실제 합법수로 이득 보며 잡을 수 있는지.
+ * 더 싼 기물로 잡거나, 잡은 뒤 되잡을 합법수가 없으면 이득. 핀·체크 모두 반영
+ */
+export function isHanging(fen: string, sq: Square): { san: string } | null {
+  const c = new Chess(fen);
+  const p = c.get(sq);
+  if (!p || p.type === 'k' || c.turn() === p.color) return null;
+  const caps = c
+    .moves({ verbose: true })
+    .filter((m) => m.to === sq && m.captured)
+    .sort((a, b) => (VALUE[a.piece] || 100) - (VALUE[b.piece] || 100));
+  if (!caps.length) return null;
+  const first = caps[0];
+  if ((VALUE[first.piece] || 100) < VALUE[p.type]) return { san: first.san };
+  const t = new Chess(fen);
+  t.move(first.san);
+  return t.moves({ verbose: true }).some((m) => m.to === sq && m.captured) ? null : { san: first.san };
+}
+
+/**
  * 지정한 색의 "무방비/손해 교환" 기물(가치 3 이상) 탐지.
  * 공격받는데 지키는 기물이 없거나, 더 싼 기물에게 공격받는 경우.
  * 반환: 가장 비싼 기물과 그것을 잡는 상대의 가장 싼 수(SAN)
@@ -231,18 +273,10 @@ export function hangingPiece(fen: string, color: Color): { square: Square; piece
   for (const row of c.board()) {
     for (const p of row) {
       if (!p || p.color !== color || p.type === 'k' || VALUE[p.type] < 3) continue;
-      const atk = c.attackers(p.square, opp);
-      if (atk.length === 0) continue;
-      const def = c.attackers(p.square, color);
-      const minAtk = Math.min(...atk.map((s) => VALUE[c.get(s)!.type] || 100));
-      if (def.length > 0 && minAtk >= VALUE[p.type]) continue;
-      // 실제로 잡을 수 있는 합법수(핀 등 고려)
-      const caps = c
-        .moves({ verbose: true })
-        .filter((m) => m.to === p.square && m.captured)
-        .sort((a, b) => (VALUE[a.piece] || 100) - (VALUE[b.piece] || 100));
-      if (!caps.length) continue;
-      if (!found || VALUE[p.type] > found.v) found = { square: p.square, piece: p.type, san: caps[0].san, v: VALUE[p.type] };
+      if (!c.attackers(p.square, opp).length) continue;
+      const h = isHanging(fen, p.square);
+      if (!h) continue;
+      if (!found || VALUE[p.type] > found.v) found = { square: p.square, piece: p.type, san: h.san, v: VALUE[p.type] };
     }
   }
   return found ? { square: found.square, piece: found.piece, san: found.san } : null;

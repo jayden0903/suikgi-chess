@@ -241,7 +241,8 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     it('되잡히는 데스페라도는 "빠져나와요"가 아님, 되잡히지 않아도 물질이 돌아오면 "공짜"가 아님', () => {
       const t = describeMove('rnbqkb1r/ppp2ppp/3p1n2/4N3/8/8/PPPP1PPP/RNBQKB1R w KQkq - 0 4', ['e5f7', 'e8f7'], 4).text;
       expect(t).not.toMatch(/빠져나와요/);
-      expect(t).toMatch(/어차피 잡힐 나이트로 폰이라도 잡아요/);
+      // 나이트는 Nf3 등으로 안전하게 피할 수 있었으므로 '어차피 잡힐'이 아니라 내주는 수
+      expect(t).toMatch(/나이트를 내주고 폰을 잡아요/);
       const free = describeMove('4k3/8/8/8/8/4p3/8/5K2 w - - 0 2', ['f1e1'], 1).text;
       expect(free).not.toMatch(/공짜/);
     });
@@ -267,6 +268,14 @@ describe('조용한 수의 구체적 목적', () => {
   it('핀에 걸린 퀸의 활동 범위를 부풀리지 않음', () => {
     const d = describeMove('r1b2k1r/ppp3p1/3p1qBp/2bP4/8/5Q2/PP3PPP/R1B1R1K1 b - - 0 1', ['f6f5'], 0);
     expect(d.text).not.toMatch(/칸 → \d+칸/);
+  });
+  it('사실 감사 회귀: 거짓 설명이 나오지 않음', () => {
+    const d = (fen: string, uci: string) => describeMove(fen + ' - - 0 1', [uci], 0).text;
+    expect(d('4kr2/1R6/3pp2p/1pr5/3nP3/P4P2/1P4PP/3R3K w', 'b7g7')).not.toContain('7랭크로 들어가요'); // 이미 7랭크
+    expect(d('5r1k/pp4p1/7p/4p3/2Q2R2/8/PPP3PP/4q2K w', 'f4f1')).not.toContain('포크'); // 핀에 묶인 룩
+    expect(d('3q3k/2n1r2p/3Q2pP/3P4/7r/1N1N4/PPP5/2KR1R2 b', 'd8f8')).not.toContain('안전한 칸'); // Rxf8로 잡힘
+    expect(d('2k5/ppp2r2/3p1N2/6R1/8/5K2/Pr4P1/8 w', 'g5c5')).not.toContain('지켜요'); // f6 나이트는 여전히 잡힘
+    expect(d('8/2k5/2p5/2K4P/8/8/8/8 b', 'c7d8')).not.toContain('중앙 쪽'); // 중앙에서 멀어짐
   });
   it('전초기지 나이트', () => {
     // 백 나이트 c3→d5: e4 폰이 지키고, 흑 c·e 폰이 없음
