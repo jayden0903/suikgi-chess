@@ -1898,3 +1898,57 @@ button.mv:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 레이팅 퍼즐 */
+.tac-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tac-r {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tac-r b {
+  font: 850 36px/1 var(--num);
+}
+.tac-delta {
+  font-weight: 800;
+  font-size: 15px;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.tac-delta.up {
+  color: #a3d681;
+  background: rgba(95, 160, 64, 0.2);
+}
+.tac-delta.down {
+  color: #f3958f;
+  background: rgba(215, 65, 59, 0.2);
+}
+.tac-stats {
+  display: flex;
+  gap: 14px;
+}
+.tac-stats b {
+  color: var(--ink);
+}
+.tac-dots {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.tac-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--red);
+}
+.tac-dots i.ok {
+  background: var(--green);
+}
+a.btn {
+  text-decoration: none;
+}

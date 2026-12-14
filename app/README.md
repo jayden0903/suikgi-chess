@@ -54,5 +54,5 @@ iOS에서 서비스워커(오프라인/설치)는 **HTTPS**에서만 동작합�
 - Stockfish 19 / stockfish.js: GPLv3 (`public/engine/STOCKFISH-LICENSE.txt`)
 - chess.js: BSD-2-Clause
 - 기물 그림: Colin M.L. Burnett (GPLv2+ / BSD / GFDL)
-- 서체: Archivo (SIL OFL, @fontsource-variable/archivo로 번들)
+- 레이팅 퍼즐: [Lichess 퍼즐 데이터베이스](https://database.lichess.org/#puzzles) (CC0) — 품질 기준(평가 편차 ≤90, 인기 ≥85, 풀이 ≥300회)으로 레이팅 400~2800 구간별 4,348문제를 골라 `public/puzzles/tactics.json`에 포함
 - chess.com과 무관한 독립 프로젝트입니다. chess.com 게임은 공개 API(api.chess.com/pub)로 가져옵니다.
