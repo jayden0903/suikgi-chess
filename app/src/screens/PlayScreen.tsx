@@ -22,9 +22,9 @@ export default function PlayScreen({ active }: { active: boolean }) {
   useEffect(() => {
     void engine.warmup().catch(() => {});
   }, []);
-  // 대국 중에는 앱 업데이트로 새로고침되지 않게
+  // 대국 중·결과 화면에서는 앱 업데이트로 새로고침되지 않게(설정 화면으로 돌아가면 적용)
   useEffect(() => {
-    setBusy(g.phase === 'playing');
+    setBusy(g.phase !== 'setup');
   }, [g.phase]);
   // 리뷰에서 "이 장면부터 두기"
   useEffect(() => {

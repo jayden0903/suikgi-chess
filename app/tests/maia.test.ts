@@ -51,4 +51,16 @@ describe('Maia', () => {
     const pol = movePolicy(net, [fen]);
     expect(pol[0].uci).toBe('c1g5');
   });
+
+  it('회귀: 캐슬링은 lc0 방식(킹→룩 칸)으로 읽어 높은 확률이 나옴', () => {
+    const c = new Chess();
+    for (const m of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']) c.move(m);
+    const fens = [new Chess().fen()];
+    const h = new Chess();
+    for (const m of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']) (h.move(m), fens.push(h.fen()));
+    const pol = movePolicy(net, fens);
+    const castle = pol.find((p) => p.uci === 'e1g1')!;
+    expect(castle.p).toBeGreaterThan(0.15);
+    expect(pol.slice(0, 3).map((p) => p.uci)).toContain('e1g1');
+  });
 });

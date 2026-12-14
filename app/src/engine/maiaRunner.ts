@@ -27,7 +27,14 @@ function workerBackend(level: MaiaLevel, fens: string[]): Promise<MaiaPolicy> {
   const id = ++seq;
   const base = new URL('maia/', document.baseURI).href;
   return new Promise((res, rej) => {
-    pending.set(id, { res, rej });
+    // 신경망을 못 받거나 워커가 멈추면 엔진 모델로 넘어가도록 시간 제한
+    const timer = setTimeout(() => {
+      if (pending.delete(id)) rej(new Error('Maia 응답 시간 초과'));
+    }, 12_000);
+    pending.set(id, {
+      res: (p) => (clearTimeout(timer), res(p)),
+      rej: (e) => (clearTimeout(timer), rej(e)),
+    });
     worker!.postMessage({ id, level, fens, base });
   });
 }

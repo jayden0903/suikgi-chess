@@ -19,7 +19,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // 새 버전은 대국이 아닐 때만 적용(src/pwa.ts)
       injectRegister: null, // src/pwa.ts에서 직접 등록(업데이트 확인 주기·대국 중 보호)
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg', 'pieces/*.svg', 'engine/*'],
       manifest: {

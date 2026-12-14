@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import { StockfishEngine, type WorkerLike } from '../src/engine/stockfish';
 import { analyzeGame } from '../src/review/analyzeGame';
 import { judgeMove } from '../src/review/attempt';
+import { describeMove } from '../src/review/purpose';
 import { BAD_CLS, type GameReview } from '../src/review/types';
 
 const require = createRequire(import.meta.url);
@@ -208,4 +209,11 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     // 잡으면서 탈출한 퀸(Qxg2)은 데스페라도가 아님
     expect(san(r, 'Qxg2').notes.join(' ')).not.toMatch(/데스페라도/);
   }, 120_000);
+
+  it('회귀: 체크 중 킹이 체크하지 않은 기물을 잡으며 피하면 "체크한 X"라고 하지 않음', () => {
+    const t = describeMove('4k3/8/8/8/4b3/7n/6K1/8 w - - 0 40', ['g2h3'], 1).text;
+    expect(t).not.toMatch(/체크한 나이트/);
+    expect(t).toMatch(/킹이 나이트를 잡으며 체크를 피해요/);
+    expect(describeMove('4k3/8/8/8/8/5b2/6K1/8 w - - 0 40', ['g2f3'], 1).text).toMatch(/체크한 비숍을 잡아요/);
+  });
 });

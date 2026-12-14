@@ -1858,9 +1858,15 @@ button.mv:hover {
   .setup-preview {
     display: none;
   }
+  /* overflow:hidden이면 패널이 sticky 기준이 되어 버튼이 위로 떠서 '실시간 코칭'을 덮음 → 화면 기준으로 */
+  .setup-panel {
+    overflow: visible;
+  }
   .setup-panel > .setup-start {
     position: sticky;
     bottom: calc(var(--tab-h) + env(safe-area-inset-bottom));
+    border-radius: 0 0 var(--r) var(--r);
+    z-index: 5;
   }
   .rv-head {
     position: sticky;

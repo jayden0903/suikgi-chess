@@ -5,7 +5,10 @@ const nets = new Map<number, Promise<MaiaNet>>();
 function load(level: number, base: string): Promise<MaiaNet> {
   let p = nets.get(level);
   if (!p) {
-    p = fetch(`${base}maia-${level}.bin`)
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 10_000);
+    p = fetch(`${base}maia-${level}.bin`, { signal: ctl.signal })
+      .finally(() => clearTimeout(t))
       .then((r) => {
         if (!r.ok) throw new Error(`Maia ${level} 불러오기 실패 (${r.status})`);
         return r.arrayBuffer();

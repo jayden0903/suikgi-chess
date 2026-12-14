@@ -250,7 +250,7 @@ async function maiaMove(cfg: Extract<BotCfg, { kind: 'maia' }>, fen: string, leg
   const wtm = fen.split(' ')[1] === 'w';
   // 약한 봇: 가끔 사람다운 실수를 더함(작은 손해 위주)
   if (cfg.extra && rnd() < cfg.extra.p) {
-    const b = await humanBlunder(fen, legal, wtm, cfg.extra.maxLoss, rnd);
+    const b = await humanBlunder(fen, legal, wtm, cfg.extra.maxLoss, rnd).catch(() => null);
     if (b) return { uci: b, gap, impulsive: true };
   }
   // 온도·top-p 샘플링
@@ -275,7 +275,16 @@ async function maiaMove(cfg: Extract<BotCfg, { kind: 'maia' }>, fen: string, leg
     const vals = r.lines.map((l) => moverCp(l.score, wtm));
     const best = Math.max(...vals);
     const i = r.lines.findIndex((l) => l.uci === uci);
-    const loss = i < 0 ? Infinity : best - vals[i];
+    let loss: number;
+    if (i >= 0) loss = best - vals[i];
+    else {
+      // 상위 5개 밖의 수는 그 수를 둔 국면을 직접 평가해 손실을 잼(큰 실수만 바꾸도록)
+      const c = new Chess(fen);
+      c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: (uci[4] as 'q') || undefined });
+      const a = c.isGameOver() ? null : await engine.analyze(c.fen(), { depth: Math.max(1, cfg.check.depth - 1), multipv: 1, limitElo: null, priority: 10, tag: BOT_TAG });
+      const v = c.isCheckmate() ? 100000 : a?.lines[0] ? moverCp(a.lines[0].score, wtm) : best;
+      loss = best - v;
+    }
     if (loss > cfg.check.margin && rnd() < cfg.check.prob) return { uci: r.lines[vals.indexOf(best)].uci, gap };
   }
   return { uci, gap };

@@ -249,8 +249,10 @@ export function movePolicy(net: MaiaNet, fens: string[], temperature = 1): { uci
   const logits = forward(net, encode(fens));
   const moves = c.moves({ verbose: true });
   const ls = moves.map((m) => {
+    // lc0/Maia는 캐슬링을 "킹이 룩 칸으로 가는 수"(e1h1·e1a1)로 학습함
+    const to = m.flags.includes('k') ? 'h' + m.from[1] : m.flags.includes('q') ? 'a' + m.from[1] : m.to;
     const f = persp(sqIndex(m.from), us),
-      t = persp(sqIndex(m.to), us);
+      t = persp(sqIndex(to), us);
     const plane = TYPE_TO_PLANE[moveType(f, t, m.promotion)];
     return logits[plane * 64 + f] / temperature;
   });

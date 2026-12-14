@@ -229,7 +229,10 @@ export function useBotGame(active: boolean) {
       setPremove(null);
       const legal = g.moves({ verbose: true }).some((x) => x.from === pm.slice(0, 2) && x.to === pm.slice(2, 4));
       // 봇 수 애니메이션이 보이도록 아주 잠깐 뒤에 둠
-      if (legal) return void setTimeout(() => userMoveRef.current(pm), 120);
+      // 그 사이 무르기·새 대국이 있었으면 두지 않음
+      const gid = gameId.current,
+        at = g.fen();
+      if (legal) return void setTimeout(() => gameId.current === gid && game.current.fen() === at && userMoveRef.current(pm), 120);
     }
     quick(g.fen()).catch(() => {}); // 사용자가 생각하는 동안 미리 분석
   }, [sync, checkEnd, increment, quick, setPremove]);

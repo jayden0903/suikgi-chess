@@ -56,8 +56,13 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
   const wasCheck = new Chess(fen).inCheck();
   // 체크를 받고 있었다면: 피하기·잡기·막기
   if (wasCheck) {
-    if (m.piece === 'k' && !m.captured) parts.push('킹을 안전한 칸으로 피해요');
-    else if (m.captured) parts.push(`체크한 ${josa(PIECE_KO[m.captured], '을를')} 잡아요`);
+    const b0 = new Chess(fen);
+    let ksq: Square | null = null;
+    for (const row of b0.board()) for (const p of row) if (p && p.type === 'k' && p.color === me) ksq = p.square;
+    const checkers = ksq ? b0.attackers(ksq, opp) : [];
+    if (m.captured && checkers.includes(m.to as Square)) parts.push(`체크한 ${josa(PIECE_KO[m.captured], '을를')} 잡아요`);
+    else if (m.piece === 'k' && m.captured) parts.push(`킹이 ${josa(PIECE_KO[m.captured], '을를')} 잡으며 체크를 피해요`);
+    else if (m.piece === 'k') parts.push('킹을 안전한 칸으로 피해요');
     else parts.push('사이를 막아 체크를 피해요');
   }
   if (mateIn && mateIn > 0) parts.push(`${mateIn}수 메이트로 이어져요`);
