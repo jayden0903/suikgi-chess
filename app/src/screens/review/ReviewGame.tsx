@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Color } from 'chess.js';
 import Board, { type Arrow } from '../../chess/Board';
 import { engine, isCancel } from '../../engine/stockfish';
-import { AnalysisCancelled, analyzeGame, parseGame, REVIEW_VERSION } from '../../review/analyzeGame';
+import { AnalysisCancelled, analyzeGame, parseGame, REVIEW_VERSION, type PosInfo } from '../../review/analyzeGame';
 import { buildLessons } from '../../review/coach';
 import { judgeMove } from '../../review/attempt';
 import { BAD_CLS, type Cls, type GameReview, type MoveReview } from '../../review/types';
@@ -10,7 +10,7 @@ import { stopPlies } from '../../review/classify';
 import { formatScore } from '../../review/winprob';
 import { josa, moveLabel, uciToMove } from '../../chess/util';
 import { play, playForSan } from '../../chess/sound';
-import { getGame, getReview, saveReview, type GameRecord } from '../../store/db';
+import { getGame, getPositions, getReview, savePositions, saveReview, type GameRecord } from '../../store/db';
 import { DEPTH_VALUE, useSettings } from '../../store/settings';
 import { useNav } from '../../nav';
 import { EvalBar, EvalGraph, Progress } from '../../ui/widgets';
@@ -54,9 +54,12 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     setError('');
     setProgress({ done: 0, total: r.plies + 1 });
     try {
+      const cached = await getPositions<PosInfo>(r.id, depth).catch(() => undefined);
       const res = await analyzeGame(r.pgn, {
         depth,
         userColor: r.userColor,
+        cached,
+        onPositions: (pos) => void savePositions(r.id, depth, pos).catch(() => {}),
         analyze: (fen, d) => engine.analyze(fen, { depth: d, multipv: 2, tag: REVIEW_TAG }),
         onProgress: (done, total) => live() && setProgress({ done, total }),
         isCancelled: () => !live(),

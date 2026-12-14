@@ -216,4 +216,20 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     expect(t).toMatch(/킹이 나이트를 잡으며 체크를 피해요/);
     expect(describeMove('4k3/8/8/8/8/5b2/6K1/8 w - - 0 40', ['g2f3'], 1).text).toMatch(/체크한 비숍을 잡아요/);
   });
+
+  it('국면 분석 캐시: 설명만 다시 만들 때는 엔진을 부르지 않음', async () => {
+    let saved: Parameters<NonNullable<Parameters<typeof analyzeGame>[1]['onPositions']>>[0] | undefined;
+    const pgn = '[Result "*"]\n\n1. e4 e5 2. Nf3 Qh4 3. d3 *';
+    const first = await analyzeGame(pgn, { depth: DEPTH, userColor: 'w', analyze, onPositions: (p) => (saved = p) });
+    expect(saved?.length).toBe(6);
+    const again = await analyzeGame(pgn, {
+      depth: DEPTH,
+      userColor: 'w',
+      analyze: () => Promise.reject(new Error('엔진을 부르면 안 됨')),
+      cached: saved,
+    });
+    expect(again.moves.map((m) => m.cls)).toEqual(first.moves.map((m) => m.cls));
+    // 다른 기보(국면 불일치)면 캐시를 쓰지 않음
+    await expect(analyzeGame('[Result "*"]\n\n1. d4 d5 *', { depth: DEPTH, userColor: 'w', analyze: () => Promise.reject(new Error('x')), cached: saved })).rejects.toThrow();
+  }, 120_000);
 });

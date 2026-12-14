@@ -1855,9 +1855,6 @@ button.mv:hover {
   .side > .m-second {
     order: -1;
   }
-  .setup-preview {
-    display: none;
-  }
   /* overflow:hidden이면 패널이 sticky 기준이 되어 버튼이 위로 떠서 '실시간 코칭'을 덮음 → 화면 기준으로 */
   .setup-panel {
     overflow: visible;
@@ -2156,4 +2153,11 @@ a.btn {
   margin-top: 3px;
   color: var(--muted);
   font-size: 12.5px;
+}
+
+/* 좁은 화면(폰·세로 태블릿)에서는 대국 설정 화면의 보드 미리보기를 숨김 */
+@media (max-width: 860px) {
+  .setup-preview {
+    display: none;
+  }
 }

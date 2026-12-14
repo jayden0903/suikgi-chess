@@ -56,6 +56,19 @@ export interface Puzzle {
 const INDEX = 'games:index';
 const PUZZLES = 'puzzles';
 const reviewKey = (id: string) => 'review:' + id;
+const posKey = (id: string, depth: number) => `pos:${id}:${depth}`;
+const POS_DEPTHS = [10, 14, 18];
+
+/** 엔진 분석 결과(국면별) 캐시: 설명 로직만 바뀌면 다시 분석하지 않고 바로 다시 만듦 */
+export async function getPositions<T>(id: string, depth: number): Promise<T[] | undefined> {
+  return (await get(posKey(id, depth))) as T[] | undefined;
+}
+export async function savePositions<T>(id: string, depth: number, pos: T[]): Promise<void> {
+  await set(posKey(id, depth), pos);
+}
+async function delPositions(id: string) {
+  for (const d of POS_DEPTHS) await del(posKey(id, d));
+}
 
 export async function listGames(): Promise<GameRecord[]> {
   return ((await get(INDEX)) as GameRecord[] | undefined) ?? [];
@@ -97,6 +110,7 @@ export async function patchGame(id: string, patch: Partial<GameRecord>): Promise
 export async function deleteGame(id: string): Promise<void> {
   await update<GameRecord[]>(INDEX, (all = []) => all.filter((g) => g.id !== id));
   await del(reviewKey(id));
+  await delPositions(id);
   await update<Puzzle[]>(PUZZLES, (all = []) => all.filter((p) => p.gameId !== id));
 }
 
@@ -213,7 +227,10 @@ export async function importAll(json: string): Promise<number> {
 
 export async function clearAll(): Promise<void> {
   const games = await listGames();
-  for (const g of games) await del(reviewKey(g.id));
+  for (const g of games) {
+    await del(reviewKey(g.id));
+    await delPositions(g.id);
+  }
   await del(INDEX);
   await del(PUZZLES);
 }

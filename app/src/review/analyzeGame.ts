@@ -89,12 +89,18 @@ export interface AnalyzeOptions {
   analyze: AnalyzeFn;
   onProgress?: (done: number, total: number) => void;
   isCancelled?: () => boolean;
+  /** 같은 게임·깊이로 이미 분석한 국면들(있으면 엔진을 다시 돌리지 않음) */
+  cached?: PosInfo[];
+  /** 새로 분석한 국면들을 저장할 곳 */
+  onPositions?: (pos: PosInfo[]) => void;
 }
 
 export async function analyzeGame(pgn: string, o: AnalyzeOptions): Promise<GameReview> {
   const g = parseGame(pgn);
   const fens = [g.startFen, ...g.moves.map((m) => m.after)];
-  const pos = await analyzePositions(fens, o.depth, o.analyze, o.onProgress, o.isCancelled);
+  const reuse = o.cached && o.cached.length === fens.length && o.cached.every((p, i) => p.fen === fens[i]);
+  const pos = reuse ? o.cached! : await analyzePositions(fens, o.depth, o.analyze, o.onProgress, o.isCancelled);
+  if (!reuse) o.onPositions?.(pos.map((p) => ({ ...p, lines: p.lines.map((l) => ({ ...l, pv: l.pv.slice(0, 12) })) })));
   return buildReview(g, pos, { depth: o.depth, userColor: o.userColor });
 }
 
