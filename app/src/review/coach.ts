@@ -186,7 +186,18 @@ export function summarize(moves: MoveReview[], white: SideSummary, black: SideSu
   const acc = `정확도 백 ${white.accuracy.toFixed(1)} · 흑 ${black.accuracy.toFixed(1)}.`;
   const how = termination && termination !== 'Normal' && !/won|drawn|abandon/i.test(termination) ? `${josa(termination, '으로로')} ` : '';
   const res = result === '1-0' ? ` ${how}백 승.` : result === '0-1' ? ` ${how}흑 승.` : result === '1/2-1/2' ? ` ${how}무승부.` : '';
-  if (!worst || worst.loss < 0.1) return `양쪽 모두 큰 실수 없이 둔 깔끔한 게임이었습니다. ${acc}${res}`;
+  if (!worst || worst.loss < 0.1) {
+    // 큰 실수 한 번 없이도 작은 부정확한 수가 쌓여 진 경우
+    const loser: Color | null = result === '1-0' ? 'b' : result === '0-1' ? 'w' : null;
+    if (loser) {
+      const lm = moves.filter((m) => m.color === loser);
+      const small = lm.filter((m) => BAD_CLS.includes(m.cls)).length;
+      if ((lm[0]?.winBefore ?? 0.5) >= 0.3 && small >= 2)
+        return `${josa(sideName(loser), '은는')} 큰 실수 한 번보다 작은 부정확한 수 ${small}번이 쌓이면서 조금씩 밀렸습니다. ${acc}${res}`;
+    }
+    if (!moves.some((m) => m.cls === 'blunder' || m.cls === 'mistake')) return `양쪽 모두 큰 실수 없이 둔 깔끔한 게임이었습니다. ${acc}${res}`;
+    return `승부를 가른 큰 실수는 없었습니다. ${acc}${res}`;
+  }
   const who = sideName(worst.color);
   const opp = sideName(worst.color === 'w' ? 'b' : 'w');
   // 그 장면의 최선 수와 하는 일(사실 항목의 '최선'에서)
