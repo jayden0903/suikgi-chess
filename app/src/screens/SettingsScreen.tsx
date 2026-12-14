@@ -122,7 +122,7 @@ export default function SettingsScreen() {
           <button
             className="btn danger"
             onClick={async () => {
-              if (!confirm('모든 게임, 리뷰, 퍼즐 기록을 지울까요? 되돌릴 수 없어요.')) return;
+              if (!confirm('모든 게임, 리뷰, 퍼즐, 학습 기록(퍼즐 레이팅·강의·오프닝 숙련도)을 지울까요? 되돌릴 수 없어요.')) return;
               await clearAll();
               setMsg('모든 기록을 지웠어요.');
             }}

@@ -22,7 +22,8 @@ export function computeStats(games: GameRecord[]) {
     else if (won(g)) wins++;
     else if (g.result !== '*') losses++;
   }
-  const accs = rev.map((g) => g.summary!.accuracy);
+  // 내가 한 수도 안 둔 게임(정확도 0)은 정확도 통계에서 제외
+  const accs = rev.filter((g) => (g.summary!.userMoves ?? 30) > 0).map((g) => g.summary!.accuracy);
   const recent = accs.slice(-10);
   const prev = accs.slice(-20, -10);
   const recentAcc = avg(recent);
@@ -65,7 +66,7 @@ export function computeStats(games: GameRecord[]) {
   const om = new Map<string, { n: number; pts: number; acc: number }>();
   for (const g of rev) {
     const name = g.summary!.opening;
-    if (!name) continue;
+    if (!name || (g.summary!.userMoves ?? 30) === 0) continue;
     const fam = name.split(':')[0];
     const o = om.get(fam) ?? { n: 0, pts: 0, acc: 0 };
     o.n++;

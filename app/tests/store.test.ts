@@ -139,3 +139,23 @@ describe('통계와 퍼즐 선택', () => {
     expect(pickNext([], undefined)).toBeNull();
   });
 });
+
+describe('백업·전체 삭제: 학습 기록 포함', () => {
+  it('내보내기에 퍼즐 레이팅·학습이 들어가고, 가져오면 더 많이 푼 쪽을 채택, 전체 삭제는 모두 지움', async () => {
+    const db = await import('../src/store/db');
+    const kv = await import('idb-keyval');
+    await kv.set('tactics:state', { rating: 1500, games: 40, solved: 30, streak: 0, best: 1500, history: [], seen: {} });
+    await kv.set('learn:state', { lessons: { fork: { done: true } }, openings: { italian: { mastery: 60, runs: 3, perfect: 1 } } });
+    const json = await db.exportAll();
+    await kv.set('tactics:state', { rating: 1200, games: 2, solved: 1, streak: 0, best: 1200, history: [], seen: {} });
+    await kv.set('learn:state', { lessons: { pin: { done: true } }, openings: {} });
+    await db.importAll(json);
+    expect(((await kv.get('tactics:state')) as { rating: number }).rating).toBe(1500);
+    const l = (await kv.get('learn:state')) as { lessons: Record<string, unknown>; openings: Record<string, unknown> };
+    expect(Object.keys(l.lessons).sort()).toEqual(['fork', 'pin']);
+    expect(l.openings.italian).toBeTruthy();
+    await db.clearAll();
+    expect(await kv.get('tactics:state')).toBeUndefined();
+    expect(await kv.get('learn:state')).toBeUndefined();
+  });
+});

@@ -42,9 +42,12 @@ export async function recordTactic(id: string, puzzleRating: number, ok: boolean
 }
 
 /** 본 문제 표시만(기록 없이 넘긴 경우) */
-export async function markSeen(id: string): Promise<void> {
+export async function markSeen(id: string): Promise<TacticsState> {
+  let out: TacticsState = INITIAL;
   await update<TacticsState>(KEY, (cur) => {
     const s = { ...INITIAL, ...(cur ?? {}) };
-    return { ...s, seen: { ...s.seen, [id]: Date.now() } };
+    out = { ...s, seen: { ...s.seen, [id]: Date.now() } };
+    return out;
   });
+  return out;
 }

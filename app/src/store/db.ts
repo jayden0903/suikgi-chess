@@ -60,6 +60,25 @@ const reviewKey = (id: string) => 'review:' + id;
 const posKey = (id: string, depth: number) => `pos:${id}:${depth}:v2`;
 const legacyPosKey = (id: string, depth: number) => `pos:${id}:${depth}`;
 const POS_DEPTHS = [10, 14, 18];
+// 학습 기록 키(store/tactics.ts, store/learn.ts, PuzzleRush와 같은 값)
+const TACTICS = 'tactics:state';
+const LEARN = 'learn:state';
+const RUSH_BEST = 'suikgi:rush-best';
+function lsGet(k: string): string | null {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function lsSet(k: string, v: string | null) {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {
+    /* 저장소를 못 쓰는 환경 */
+  }
+}
 
 /** 엔진 분석 결과(국면별) 캐시: 설명 로직만 바뀌면 다시 분석하지 않고 바로 다시 만듦 */
 export async function getPositions<T>(id: string, depth: number): Promise<T[] | undefined> {
@@ -210,11 +229,21 @@ export async function exportAll(): Promise<string> {
   const games = await listGames();
   const reviews: Record<string, GameReview | undefined> = {};
   for (const g of games) reviews[g.id] = await getReview(g.id);
-  return JSON.stringify({ app: 'suikgi', version: 1, games, reviews, puzzles: await listPuzzles() });
+  // 학습 기록(퍼즐 레이팅·강의·오프닝·러시 최고)도 함께
+  const rushBest = Number(lsGet(RUSH_BEST) ?? 0) || 0;
+  return JSON.stringify({ app: 'suikgi', version: 2, games, reviews, puzzles: await listPuzzles(), tactics: await get(TACTICS), learn: await get(LEARN), rushBest });
 }
 
 export async function importAll(json: string): Promise<number> {
-  const data = JSON.parse(json) as { app?: string; games: GameRecord[]; reviews: Record<string, GameReview>; puzzles: Puzzle[] };
+  const data = JSON.parse(json) as {
+    app?: string;
+    games: GameRecord[];
+    reviews: Record<string, GameReview>;
+    puzzles: Puzzle[];
+    tactics?: { games?: number };
+    learn?: { lessons?: Record<string, { done: boolean; at?: number }>; openings?: Record<string, { mastery: number; runs: number; perfect: number; last?: number }> };
+    rushBest?: number;
+  };
   if (!Array.isArray(data.games)) throw new Error('잘못된 백업 파일');
   let added: GameRecord[] = [];
   await update<GameRecord[]>(INDEX, (cur = []) => {
@@ -228,6 +257,23 @@ export async function importAll(json: string): Promise<number> {
     const pids = new Set(cur.map((p) => p.id));
     return [...cur, ...(data.puzzles ?? []).filter((p) => addedIds.has(p.gameId) && !pids.has(p.id))];
   });
+  // 퍼즐 레이팅: 더 많이 푼 쪽을 채택
+  if (data.tactics && typeof data.tactics === 'object')
+    await update<{ games?: number }>(TACTICS, (cur) => ((data.tactics!.games ?? 0) > (cur?.games ?? 0) ? data.tactics! : cur ?? data.tactics!));
+  // 학습: 강의는 합치고, 오프닝은 더 많이 연습한 쪽
+  if (data.learn && typeof data.learn === 'object') {
+    const inc = data.learn;
+    await update<NonNullable<typeof data.learn>>(LEARN, (cur) => {
+      const c = cur ?? {};
+      const openings = { ...(c.openings ?? {}) };
+      for (const [k, v] of Object.entries(inc.openings ?? {})) if (!openings[k] || (v?.runs ?? 0) > (openings[k].runs ?? 0)) openings[k] = v;
+      return { lessons: { ...(inc.lessons ?? {}), ...(c.lessons ?? {}) }, openings };
+    });
+  }
+  if (typeof data.rushBest === 'number') {
+    const cur = Number(lsGet(RUSH_BEST) ?? 0) || 0;
+    if (data.rushBest > cur) lsSet(RUSH_BEST, String(data.rushBest));
+  }
   return added.length;
 }
 
@@ -239,6 +285,10 @@ export async function clearAll(): Promise<void> {
   }
   await del(INDEX);
   await del(PUZZLES);
+  // 학습 기록도 함께(퍼즐 레이팅·강의·오프닝·러시 최고)
+  await del(TACTICS);
+  await del(LEARN);
+  lsSet(RUSH_BEST, null);
 }
 
 export function newId(): string {

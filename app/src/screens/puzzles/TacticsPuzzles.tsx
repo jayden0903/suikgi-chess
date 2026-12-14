@@ -79,12 +79,25 @@ export default function TacticsPuzzles() {
     if (all && st && !t) next(st, theme);
   }, [all, st, t, theme, next]);
 
-  async function record(ok: boolean) {
-    if (recorded.current || !t) return;
+  async function record(ok: boolean): Promise<TacticsState | null> {
+    if (recorded.current || !t) return null;
     recorded.current = true;
     const r = await recordTactic(t.id, t.rating, ok);
     setSt(r.state);
     setDelta(r.delta);
+    return r.state;
+  }
+
+  /**
+   * 풀던 문제를 두고 떠날 때(건너뛰기·테마 변경): 힌트를 봤거나 수를 두거나 틀렸으면 실패로 기록(레이팅 부풀리기 방지),
+   * 아니면 '본 문제'로만 표시. 바뀐 상태를 돌려줘 바로 다음 문제 고르기에 씀(방금 넘긴 문제가 다시 나오지 않게)
+   */
+  async function leaveCurrent(): Promise<TacticsState | null> {
+    if (!t || recorded.current || !(phase === 'play' || phase === 'wait' || phase === 'intro')) return null;
+    if (hint > 0 || failed || step > 1) return record(false);
+    const s = await markSeen(t.id);
+    setSt(s);
+    return s;
   }
 
   function onMove(uci: string) {
@@ -156,9 +169,9 @@ export default function TacticsPuzzles() {
     });
   }
 
-  function skipOrNext() {
-    if (t && (phase === 'play' || phase === 'wait' || phase === 'intro') && !recorded.current) void markSeen(t.id);
-    next();
+  async function skipOrNext() {
+    const s = await leaveCurrent();
+    next(s ?? st);
   }
 
   if (err) return <div className="error">{err}</div>;
@@ -282,6 +295,8 @@ export default function TacticsPuzzles() {
               <>
                 다음 퍼즐 <IconPlayFill size={16} />
               </>
+            ) : hint > 0 || failed || step > 1 ? (
+              '건너뛰기 (실패로 기록)'
             ) : (
               '건너뛰기'
             )}
@@ -296,9 +311,10 @@ export default function TacticsPuzzles() {
                 <button
                   key={f.key}
                   className={'chip' + (theme === f.key ? ' on' : '')}
-                  onClick={() => {
+                  onClick={async () => {
                     setTheme(f.key);
-                    next(st, f.key);
+                    const s = await leaveCurrent();
+                    next(s ?? st, f.key);
                   }}
                 >
                   {f.label}
