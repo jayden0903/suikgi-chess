@@ -117,8 +117,14 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
     else parts.push(gain >= 1 ? `${josa(cap, '을를')} 잡아 물질 이득을 봐요` : `${josa(cap, '을를')} 잡아요`);
   }
   if (!wasCheck && threat && !m.captured) {
-    if (threat.square === m.from)
-      parts.push(isHanging(c.fen(), m.to as Square) ? `공격받던 ${josa(PIECE_KO[threat.piece], '을를')} 옮겨요` : `공격받던 ${josa(PIECE_KO[threat.piece], '을를')} 안전한 칸으로 피해요`);
+    if (threat.square === m.from) {
+      const tp = josa(PIECE_KO[threat.piece], '을를');
+      if (!isHanging(c.fen(), m.to as Square)) parts.push(`공격받던 ${tp} 안전한 칸으로 피해요`);
+      // 옮긴 칸에서도 잡힐 수 있음: 엔진 진행으로 희생인지, 잡으면 되찾는 수인지 구분
+      else if (gain < 0) parts.push(`공격받던 ${tp} ${m.to}에 내줘요(희생)`);
+      else if (pv[1]?.slice(2, 4) === m.to) parts.push(`공격받던 ${tp} ${josa(m.to, '으로로')} 옮겨요(잡으면 되찾는 수가 있어요)`);
+      else parts.push(`공격받던 ${tp} ${josa(m.to, '으로로')} 옮겨요`);
+    }
     else if (!m.san.includes('+')) {
       // 이 수 뒤에 그 기물이 더는 이득 보며 잡히지 않아야 지킨 것. 체크는 잠깐 막을 뿐 지킨 게 아니므로 제외
       if (!isHanging(c.fen(), threat.square)) parts.push(`공격받던 ${threat.square} ${josa(PIECE_KO[threat.piece], '을를')} 지켜요`);
