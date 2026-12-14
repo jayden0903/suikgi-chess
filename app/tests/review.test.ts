@@ -1,0 +1,123 @@
+// 실제 Stockfish(노드용 WASM)로 리뷰 파이프라인을 끝까지 돌려 분류·설명을 검증
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { StockfishEngine, type WorkerLike } from '../src/engine/stockfish';
+import { analyzeGame } from '../src/review/analyzeGame';
+import { judgeMove } from '../src/review/attempt';
+import { BAD_CLS, type GameReview } from '../src/review/types';
+
+const require = createRequire(import.meta.url);
+
+/** 노드 stockfish 패키지를 WorkerLike로 감쌈 */
+function nodeWorker(): WorkerLike {
+  const w: WorkerLike = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (m: string) => sf.processCommand(m),
+    terminate: () => sf.terminate?.(),
+  };
+  const sf = require('stockfish')('lite-single', (line: string) => w.onmessage?.({ data: line }));
+  return w;
+}
+
+const engine = new StockfishEngine(nodeWorker);
+const analyze = (fen: string, depth: number) => engine.analyze(fen, { depth, multipv: 2 });
+const DEPTH = 12;
+
+const GAMES = {
+  // 내가 chess.com 봇과 둔 게임
+  grook: '[Result "1-0"]\n\n1. e4 c5 2. Qh5 d6 3. Bc4 Be6 4. Bxe6 Qc7 5. Qxf7+ Kd8 6. Qxf8# 1-0',
+  // 모피의 오페라 게임
+  opera:
+    '[Result "1-0"]\n\n1.e4 e5 2.Nf3 d6 3.d4 Bg4 4.dxe5 Bxf3 5.Qxf3 dxe5 6.Bc4 Nf6 7.Qb3 Qe7 8.Nc3 c6 9.Bg5 b5 10.Nxb5 cxb5 11.Bxb5+ Nbd7 12.O-O-O Rd8 13.Rxd7 Rxd7 14.Rd1 Qe6 15.Bxd7+ Nxd7 16.Qb8+ Nxb8 17.Rd8# 1-0',
+  // 기물을 흘리고 메이트 당하는 게임
+  hang: '[Result "0-1"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1',
+};
+
+const reviews: Record<string, GameReview> = {};
+const san = (r: GameReview, s: string, color?: 'w' | 'b') => r.moves.find((m) => m.san === s && (!color || m.color === color))!;
+
+beforeAll(async () => {
+  for (const [k, pgn] of Object.entries(GAMES)) reviews[k] = await analyzeGame(pgn, { depth: DEPTH, userColor: 'w', analyze });
+}, 120_000);
+afterAll(() => engine.cancel());
+
+describe('리뷰 파이프라인(실제 엔진)', () => {
+  it('Grook 게임: 오프닝 정석, 퀸 조기 출격, 메이트를 허용한 블런더', () => {
+    const r = reviews.grook;
+    expect(r.moves[0].cls).toBe('book');
+    expect(r.opening).toBe('시실리안 디펜스');
+    expect(san(r, 'Qh5').tags).toContain('earlyQueen');
+    const qc7 = san(r, 'Qc7');
+    expect(qc7.cls).toBe('blunder');
+    expect(qc7.tags).toContain('allowedMate');
+    expect(qc7.notes.join(' ')).toMatch(/2수 메이트/);
+    expect(san(r, 'Qxf8#').cls).toBe('best');
+    expect(r.white.accuracy).toBeGreaterThan(r.black.accuracy);
+    expect(r.summary).toMatch(/백 승/);
+  });
+
+  it('오페라 게임: Nxb5 희생은 묘수, 흑은 기물을 잃는 실수들', () => {
+    const r = reviews.opera;
+    const nxb5 = san(r, 'Nxb5');
+    expect(nxb5.cls).toBe('brilliant');
+    expect(nxb5.notes[0]).toMatch(/나이트를 희생/);
+    // 이미 진 판이라 손실이 작아 분류가 경계에 걸림 — 실수로 분류됐다면 원인은 룩 방치여야 함
+    const qe6 = san(r, 'Qe6');
+    if (BAD_CLS.includes(qe6.cls)) {
+      expect(qe6.tags).toContain('hanging');
+      expect(qe6.notes.join(' ')).toMatch(/룩을 잃게/);
+    }
+    expect(r.white.accuracy).toBeGreaterThan(95);
+    expect(r.keyMoments.length).toBeGreaterThan(0);
+  });
+
+  it('기물 흘리기 게임: Nxf7은 룩을 잃는 블런더, Be2는 1수 메이트 허용', () => {
+    const r = reviews.hang;
+    const nxf7 = san(r, 'Nxf7');
+    expect(nxf7.cls).toBe('blunder');
+    expect(nxf7.tags).toContain('hanging');
+    expect(nxf7.notes.join(' ')).toMatch(/룩을 잃게/);
+    const be2 = san(r, 'Be2');
+    expect(be2.cls).toBe('blunder');
+    expect(be2.notes.join(' ')).toMatch(/1수 메이트/);
+    expect(be2.accuracy).toBeLessThanOrEqual(25);
+    expect(r.lessons[0].title).toBe('기물을 공짜로 내주지 마세요');
+    expect(r.lessons.map((l) => l.title)).toContain('킹 안전을 먼저 챙기세요');
+  });
+
+  it('모든 수에 설명과 일관된 필드가 있음', () => {
+    for (const r of Object.values(reviews)) {
+      expect(r.evals.length).toBe(r.moves.length + 1);
+      for (const m of r.moves) {
+        expect(m.title.length).toBeGreaterThan(0);
+        expect(m.notes.length).toBeGreaterThan(0);
+        expect(m.accuracy).toBeGreaterThanOrEqual(0);
+        expect(m.accuracy).toBeLessThanOrEqual(100);
+        expect(m.loss).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('특수 규칙(앙파상·승격·캐슬링)이 섞인 기보와 FEN 시작 기보도 리뷰', async () => {
+    const special = await analyzeGame('1. e4 d5 2. e5 f5 3. exf6 e5 4. fxg7 Ke7 5. gxh8=Q Nf6 6. Nf3 Nc6 7. Be2 Be6 8. O-O *', { depth: 8, userColor: 'b', analyze });
+    expect(special.moves.map((m) => m.san)).toContain('gxh8=Q');
+    expect(special.moves.find((m) => m.san === 'exf6')?.uci).toBe('e5f6');
+    expect(special.moves.at(-1)?.san).toBe('O-O');
+    expect(special.lessons.length).toBeGreaterThan(0);
+    const fromFen = await analyzeGame('[SetUp "1"]\n[FEN "7k/P7/8/8/8/8/8/K7 w - - 0 1"]\n\n1. a8=Q+ Kh7 *', { depth: 8, userColor: 'w', analyze });
+    expect(BAD_CLS).not.toContain(fromFen.moves[0].cls); // 이기는 수가 여럿이라 1순위가 아닐 수도 있음
+    expect(fromFen.evals.length).toBe(3);
+  });
+
+  it('정답 판정: 최선수는 정답, 무른 수는 오답', async () => {
+    const m = san(reviews.hang, 'Nxf7');
+    const good = await judgeMove(m.fenBefore, m.bestUci!, { analyze, depth: 10, bestUci: m.bestUci, scoreBefore: m.evalBefore });
+    expect(good?.ok).toBe(true);
+    expect(good?.best).toBe(true);
+    const bad = await judgeMove(m.fenBefore, m.uci, { analyze, depth: 10, bestUci: m.bestUci, scoreBefore: m.evalBefore });
+    expect(bad?.ok).toBe(false);
+    expect(bad?.cls).toBe('blunder');
+    expect(await judgeMove(m.fenBefore, 'a1a8', { analyze })).toBeNull(); // 불법 수
+  });
+});

@@ -1,0 +1,298 @@
+// 게임 리뷰 파이프라인
+//  1) analyzePositions — 엔진으로 모든 포지션 평가(유일하게 엔진에 의존)
+//  2) buildReview      — 순수 함수: 수 분류 → 원인 태그 → 코치 설명 → 요약/배울 점
+import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js';
+import type { AnalysisResult, EngineLine, Score } from '../engine/stockfish';
+import {
+  VALUE,
+  decisiveCapture,
+  forkTargets,
+  hangingPiece,
+  minorMajorCount,
+  moveToUci,
+  pvMaterial,
+  pvToSan,
+  uciToMove,
+} from '../chess/util';
+import { estimateRating, gameAccuracy, moveAccuracy, winFor } from './winprob';
+import { detectOpening, isBookPosition, openingNameAt } from './openings';
+import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach';
+import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
+import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
+
+export const REVIEW_VERSION = 5;
+
+export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
+
+export interface PosInfo {
+  fen: string;
+  lines: EngineLine[];
+  score: Score; // 백 기준
+  legalCount: number;
+}
+
+export interface ParsedGame {
+  moves: Move[];
+  startFen: string;
+  headers: Record<string, string>;
+}
+
+export function parseGame(pgn: string): ParsedGame {
+  const c = new Chess();
+  c.loadPgn(pgn);
+  const moves = c.history({ verbose: true });
+  const headers = c.getHeaders();
+  const startFen = moves.length ? moves[0].before : c.fen();
+  return { moves, startFen, headers };
+}
+
+export class AnalysisCancelled extends Error {
+  constructor() {
+    super('analysis cancelled');
+    this.name = 'AnalysisCancelled';
+  }
+}
+
+export async function analyzePositions(
+  fens: string[],
+  depth: number,
+  analyze: AnalyzeFn,
+  onProgress?: (done: number, total: number) => void,
+  isCancelled?: () => boolean,
+): Promise<PosInfo[]> {
+  const out: PosInfo[] = [];
+  for (let i = 0; i < fens.length; i++) {
+    if (isCancelled?.()) throw new AnalysisCancelled();
+    const fen = fens[i];
+    const c = new Chess(fen);
+    const legalCount = c.moves().length;
+    const term = terminalScore(c);
+    if (term) out.push({ fen, lines: [], score: term, legalCount });
+    else {
+      const r = await analyze(fen, depth);
+      out.push({ fen, lines: r.lines, score: r.lines[0]?.score ?? { cp: 0 }, legalCount });
+    }
+    onProgress?.(i + 1, fens.length);
+  }
+  return out;
+}
+
+export interface AnalyzeOptions {
+  depth: number;
+  userColor: Color;
+  analyze: AnalyzeFn;
+  onProgress?: (done: number, total: number) => void;
+  isCancelled?: () => boolean;
+}
+
+export async function analyzeGame(pgn: string, o: AnalyzeOptions): Promise<GameReview> {
+  const g = parseGame(pgn);
+  const fens = [g.startFen, ...g.moves.map((m) => m.after)];
+  const pos = await analyzePositions(fens, o.depth, o.analyze, o.onProgress, o.isCancelled);
+  return buildReview(g, pos, { depth: o.depth, userColor: o.userColor });
+}
+
+// ---------------------------------------------------------------------------
+
+const KEY_CLS: Cls[] = ['blunder', 'mistake', 'miss', 'brilliant', 'great'];
+
+export function buildReview(g: ParsedGame, pos: PosInfo[], o: { depth: number; userColor: Color }): GameReview {
+  const fens = [g.startFen, ...g.moves.map((m) => m.after)];
+  const opening = detectOpening(fens);
+  const out: MoveReview[] = [];
+  let runningOpening: string | null = null;
+  for (let i = 0; i < g.moves.length; i++) {
+    runningOpening = openingNameAt(g.moves[i].after) ?? runningOpening;
+    out.push(reviewMove(i, g.moves, pos, out[i - 1], runningOpening));
+  }
+
+  const white = sideSummary(out, 'w');
+  const black = sideSummary(out, 'b');
+  const keyMoments = out
+    .filter((m) => KEY_CLS.includes(m.cls))
+    .map((m) => ({ ply: m.ply, w: m.cls === 'brilliant' || m.cls === 'great' ? 0.25 : m.loss }))
+    .sort((a, b) => b.w - a.w)
+    .slice(0, 5)
+    .map((k) => k.ply)
+    .sort((a, b) => a - b);
+
+  return {
+    version: REVIEW_VERSION,
+    depth: o.depth,
+    moves: out,
+    evals: pos.map((p) => p.score),
+    white,
+    black,
+    opening: opening?.name ?? null,
+    keyMoments,
+    lessons: buildLessons(out, o.userColor, o.userColor === 'w' ? white : black),
+    summary: summarize(out, white, black, g.headers.Result, g.headers.Termination),
+    userColor: o.userColor,
+  };
+}
+
+function sideSummary(out: MoveReview[], c: Color): SideSummary {
+  const mine = out.filter((m) => m.color === c);
+  const counts = Object.fromEntries(CLS_ORDER.map((k) => [k, 0])) as Record<Cls, number>;
+  for (const m of mine) counts[m.cls]++;
+  const acc = gameAccuracy(mine.map((m) => m.accuracy));
+  const ph = (p: Phase) => {
+    const arr = mine.filter((m) => m.phase === p);
+    return arr.length >= 2 ? gameAccuracy(arr.map((m) => m.accuracy)) : null;
+  };
+  return {
+    accuracy: acc,
+    rating: estimateRating(acc, mine.length),
+    counts,
+    phase: { opening: ph('opening'), middlegame: ph('middlegame'), endgame: ph('endgame') },
+  };
+}
+
+/** 수 하나의 분류·원인·설명 */
+function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview | undefined, opening: string | null): MoveReview {
+  const m = moves[i];
+  const before = pos[i];
+  const after = pos[i + 1];
+  const mover = m.color;
+  const uci = moveToUci(m);
+  const bestLine = before.lines[0];
+  const second = before.lines[1];
+  const bestUci = bestLine?.uci ?? null;
+  const forced = before.legalCount === 1;
+  const isBest = bestUci === uci || forced;
+  const evalBefore = before.score;
+  const evalAfter = after.score;
+  const winBefore = winFor(evalBefore, mover);
+  const winAfter = winFor(evalAfter, mover);
+  const loss = isBest ? 0 : Math.max(0, winBefore - winAfter);
+  let accuracy = isBest ? 100 : moveAccuracy(winBefore, winAfter);
+  const extra: ExplainExtra = { opening };
+
+  let cls = clsFromLoss(loss, isBest);
+  const book = i < 30 && loss < 0.05 && isBookPosition(m.after);
+  if (book) cls = 'book';
+
+  // Miss: 직전 상대 실수로 생긴 기회를 날림
+  if (!book && prev && prev.loss >= 0.1 && winBefore >= 0.65 && loss >= 0.1 && BAD_CLS.includes(cls)) cls = 'miss';
+
+  // Great: 유일한 좋은 수 / 판세를 바꾼 수 (단순 되잡기·이미 완승 제외)
+  const prevMove = moves[i - 1];
+  const isRecapture = !!(m.captured && prevMove?.captured && prevMove.to === m.to);
+  const wSecond = second ? winFor(second.score, mover) : null;
+  if (cls === 'best' && wSecond !== null && !forced && !isRecapture && winBefore < 0.97) {
+    const gap = winBefore - wSecond;
+    if (gap >= 0.2 || (gap >= 0.1 && bucket(winBefore) > bucket(wSecond))) cls = 'great';
+  }
+
+  // Brilliant: 손실 없는 기물 희생(이미 완승인 상황 제외)
+  if ((cls === 'best' || cls === 'great' || cls === 'excellent') && !book && !m.isPromotion()) {
+    const pm = pvMaterial(m.before, [uci, ...(after.lines[0]?.pv ?? [])], 6);
+    const moverDelta = mover === 'w' ? pm.delta : -pm.delta;
+    const lostPiece = pm.captures.some((cp) => cp.by !== mover && cp.piece !== 'p');
+    // ① 엔진 진행에서 실제로 물질을 내줌, 또는 ② 둔 기물을 잡힐 수 있는 칸에 내놓음(상대가 안 받아도 희생)
+    const taken = moverDelta <= -2 || (moverDelta <= -1 && lostPiece);
+    const hp = hangingPiece(m.after, mover);
+    const offered = !!hp && hp.square === m.to && VALUE[hp.piece] - (m.captured ? VALUE[m.captured] : 0) >= 2;
+    if ((taken || offered) && winAfter >= 0.5 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
+      cls = 'brilliant';
+      extra.sacPiece = (offered ? hp!.piece : (decisiveCapture(pm, mover, 'lose')?.piece ?? m.piece)) as PieceSymbol;
+    }
+  }
+
+  const phase: Phase = minorMajorCount(new Chess(m.before)) <= 6 ? 'endgame' : book || i < 20 ? 'opening' : 'middlegame';
+
+  // 원인 태그
+  const tags: Tag[] = [];
+  const mb = mateFor(evalBefore, mover);
+  const ma = mateFor(evalAfter, mover);
+  if (mb !== undefined && mb > 0) extra.mateIn = Math.ceil(mb);
+  const allowedMate = !isBest && ma !== undefined && ma < 0 && !(mb !== undefined && mb < 0);
+  if (allowedMate) {
+    tags.push('allowedMate');
+    extra.allowedMateIn = Math.max(1, Math.ceil(Math.abs(ma!)));
+    // 메이트 허용은 학습상 치명적 실수로 표시(이미 진 판이 아니었다면)
+    const upgraded: Cls = Math.abs(ma!) <= 3 || winBefore >= 0.1 ? 'blunder' : 'mistake';
+    if (CLS_ORDER.indexOf(upgraded) > CLS_ORDER.indexOf(cls) || !BAD_CLS.includes(cls)) {
+      cls = upgraded;
+      accuracy = Math.min(accuracy, upgraded === 'blunder' ? 25 : 45);
+    }
+  }
+  if (BAD_CLS.includes(cls)) {
+    if (cls === 'miss') tags.push('missedPunish');
+    if (mb !== undefined && mb > 0 && !(ma !== undefined && ma > 0)) tags.push('missedMate');
+    const played = pvMaterial(m.before, [uci, ...(after.lines[0]?.pv ?? [])], 6);
+    const bestPm = bestLine ? pvMaterial(m.before, bestLine.pv, 6) : { delta: 0, captures: [] };
+    const dp = mover === 'w' ? played.delta : -played.delta;
+    const db = mover === 'w' ? bestPm.delta : -bestPm.delta;
+    if (dp - db <= -2 && dp <= -2 && !allowedMate) {
+      const hp = hangingPiece(m.after, mover);
+      const cap = hp ?? decisiveCapture(played, mover, 'lose', 4);
+      if (cap) {
+        tags.push('hanging');
+        extra.lostPiece = { piece: cap.piece, san: cap.san };
+      }
+    }
+    if (db >= 2 && dp - db <= -2) {
+      tags.push('missedWin');
+      const cap = decisiveCapture(bestPm, mover, 'gain', 5);
+      if (cap) extra.winPiece = { piece: cap.piece, san: cap.san };
+      const fork = bestUci ? forkAfter(m.before, bestUci) : [];
+      if (fork.length >= 2) {
+        tags.push('missedFork');
+        extra.forkPieces = fork;
+      }
+    }
+    if (loss >= 0.05) tags.push(...principleTags(m, i, phase));
+    if (!tags.some((t) => t !== 'missedPunish')) tags.push('positional');
+  }
+
+  const mr: MoveReview = {
+    ply: i + 1,
+    color: mover,
+    san: m.san,
+    uci,
+    fenBefore: m.before,
+    fenAfter: m.after,
+    evalBefore,
+    evalAfter,
+    winBefore,
+    winAfter,
+    loss,
+    accuracy,
+    bestUci,
+    bestSan: bestUci ? (pvToSan(m.before, [bestUci], 1)[0] ?? null) : null,
+    bestLine: bestLine ? pvToSan(m.before, bestLine.pv, 8) : [],
+    bestScore: bestLine?.score,
+    secondSan: second ? (pvToSan(m.before, [second.uci], 1)[0] ?? null) : null,
+    secondScore: second?.score,
+    replyLine: after.lines[0] ? pvToSan(m.after, after.lines[0].pv, 8) : [],
+    cls,
+    phase,
+    tags,
+    title: '',
+    notes: [],
+  };
+  Object.assign(mr, explainMove(mr, extra));
+  return mr;
+}
+
+function forkAfter(fen: string, uci: string): PieceSymbol[] {
+  const c = new Chess(fen);
+  try {
+    const bm = c.move(uciToMove(uci));
+    return forkTargets(c, bm.to).map((f) => f.piece);
+  } catch {
+    return [];
+  }
+}
+
+function principleTags(m: Move, i: number, phase: Phase): Tag[] {
+  const tags: Tag[] = [];
+  const moveNo = Math.ceil((i + 1) / 2);
+  const castling = m.before.split(' ')[2] ?? '-';
+  const hasRights = m.color === 'w' ? /[KQ]/.test(castling) : /[kq]/.test(castling);
+  if (m.piece === 'q' && moveNo <= 8 && !m.captured && phase === 'opening') tags.push('earlyQueen');
+  if (m.piece === 'k' && !m.isKingsideCastle() && !m.isQueensideCastle() && hasRights && moveNo <= 15) tags.push('kingWalk');
+  if (m.piece === 'p' && (m.from === 'f2' || m.from === 'f7') && moveNo <= 10) tags.push('fPawn');
+  return tags;
+}

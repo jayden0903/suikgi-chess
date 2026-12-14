@@ -1,0 +1,80 @@
+import { useSyncExternalStore } from 'react';
+
+export type BoardTheme = 'walnut' | 'ocean' | 'forest' | 'marble';
+export type Depth = 'fast' | 'normal' | 'deep';
+
+export interface Settings {
+  boardTheme: BoardTheme;
+  coords: boolean;
+  sound: boolean;
+  depth: Depth;
+  coachMode: boolean;
+  showBadgesOnBoard: boolean;
+  chesscomUser: string;
+  lastBotId: string;
+  lastColor: 'w' | 'b' | 'random';
+  lastTime: string;
+}
+
+export const DEPTH_VALUE: Record<Depth, number> = { fast: 10, normal: 14, deep: 18 };
+export const DEPTH_LABEL: Record<Depth, string> = { fast: '빠름 (깊이 10)', normal: '보통 (깊이 14)', deep: '정밀 (깊이 18)' };
+
+export const BOARD_THEMES: Record<BoardTheme, { name: string; light: string; dark: string }> = {
+  walnut: { name: '호두', light: '#ecd7b4', dark: '#a9744b' },
+  ocean: { name: '바다', light: '#dfe6ea', dark: '#7d99ad' },
+  forest: { name: '숲', light: '#e6e9d3', dark: '#7f9a69' },
+  marble: { name: '대리석', light: '#e9e6e1', dark: '#9b958c' },
+};
+
+const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|Android/i.test(navigator.userAgent);
+
+const DEFAULTS: Settings = {
+  boardTheme: 'walnut',
+  coords: true,
+  sound: true,
+  depth: isMobile ? 'fast' : 'normal',
+  coachMode: false,
+  showBadgesOnBoard: true,
+  chesscomUser: '',
+  lastBotId: 'squirrel',
+  lastColor: 'w',
+  lastTime: 'none',
+};
+
+const KEY = 'suikgi:settings';
+let state: Settings = load();
+const subs = new Set<() => void>();
+
+function load(): Settings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+  } catch {
+    /* ignore */
+  }
+  return { ...DEFAULTS };
+}
+
+export function getSettings(): Settings {
+  return state;
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  state = { ...state, ...patch };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* ignore */
+  }
+  subs.forEach((f) => f());
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => subs.delete(cb);
+    },
+    () => state,
+  );
+}

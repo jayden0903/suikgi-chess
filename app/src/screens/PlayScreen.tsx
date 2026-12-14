@@ -1,0 +1,296 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess, type Color } from 'chess.js';
+import Board from '../chess/Board';
+import PlayerBar from '../ui/PlayerBar';
+import Avatar, { USER_AVATAR } from '../ui/Avatar';
+import { ClsIcon } from '../ui/widgets';
+import { IconBulb, IconClose, IconFlag, IconFlip, IconUndo } from '../ui/icons';
+import { BOTS, getBot, type Bot } from '../engine/bots';
+import { engine } from '../engine/stockfish';
+import { updateSettings, useSettings } from '../store/settings';
+import { useNav } from '../nav';
+import { openingNameAt } from '../review/openings';
+import { CLS_INFO, BAD_CLS } from '../review/types';
+import { josa } from '../chess/util';
+import { TIME_CONTROLS, useBotGame, type CoachNote } from '../play/useBotGame';
+
+export default function PlayScreen({ active }: { active: boolean }) {
+  const g = useBotGame(active);
+  useEffect(() => {
+    void engine.warmup().catch(() => {});
+  }, []);
+  if (g.phase === 'setup' || !g.config) return <SetupView onStart={g.start} />;
+  return <GameView g={g} />;
+}
+
+function coachText(n: CoachNote): string {
+  const ko = CLS_INFO[n.cls].ko;
+  if (BAD_CLS.includes(n.cls))
+    return `${n.san}: ${ko}. 더 좋은 수는 ${n.bestSan}.${n.reply ? ` 상대의 ${josa(n.reply, '을를')} 조심하세요.` : ''} 무르기로 다시 생각해 보세요.`;
+  if (n.cls === 'best') return `${n.san}: 최선수예요!`;
+  if (n.cls === 'excellent') return `${n.san}: 훌륭해요. 최선(${n.bestSan})과 거의 같은 수예요.`;
+  return `${n.san}: 괜찮은 수. 더 정확한 수는 ${n.bestSan}.`;
+}
+
+function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
+  const nav = useNav();
+  const c = g.config!;
+  const [orientation, setOrientation] = useState<Color>(c.userColor);
+  const [modal, setModal] = useState(true);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setOrientation(c.userColor), [c.userColor, c.bot]);
+  useEffect(() => {
+    if (g.over) setModal(true);
+  }, [g.over]);
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [g.moves.length]);
+
+  const opening = useMemo(() => {
+    const ch = new Chess();
+    let name: string | null = null;
+    for (const m of g.moves.slice(0, 30)) {
+      ch.move(m.san);
+      name = openingNameAt(ch.fen()) ?? name;
+    }
+    return name;
+  }, [g.moves]);
+
+  const userColor = c.userColor;
+  const botColor: Color = userColor === 'w' ? 'b' : 'w';
+  const playing = g.phase === 'playing';
+  const last = g.moves[g.moves.length - 1];
+  const botBar = (
+    <PlayerBar
+      fen={g.fen}
+      color={botColor}
+      name={c.bot.name}
+      rating={c.bot.id === 'engine' ? '최강' : String(c.bot.elo)}
+      avatar={c.bot.avatar}
+      clockMs={g.clock ? g.clock[botColor] : null}
+      active={playing && g.turn === botColor}
+      thinking={g.thinking}
+    />
+  );
+  const userBar = (
+    <PlayerBar fen={g.fen} color={userColor} name="나" avatar={USER_AVATAR} clockMs={g.clock ? g.clock[userColor] : null} active={playing && g.turn === userColor} />
+  );
+  const pairs: [string, string | undefined][] = [];
+  for (let i = 0; i < g.moves.length; i += 2) pairs.push([g.moves[i].san, g.moves[i + 1]?.san]);
+  const review = () => g.savedId && nav.go('review', { gameId: g.savedId });
+  const won = g.over?.winner === userColor;
+
+  return (
+    <div className="game">
+      <div className="board-col">
+        {orientation === userColor ? botBar : userBar}
+        <div className="board-area">
+          <Board
+            fen={g.fen}
+            orientation={orientation}
+            interactive={playing && g.turn === userColor}
+            moveColor={userColor}
+            lastMove={last ? [last.from, last.to] : null}
+            arrows={g.hintArrow ? [{ from: g.hintArrow.from, to: g.hintArrow.to, color: '#d98a2b' }] : []}
+            highlight={g.hint.stage >= 1 && g.hint.uci ? [g.hint.uci.slice(0, 2)] : []}
+            badge={g.coach && g.coach.ply === g.moves.length ? { square: g.coach.square, cls: g.coach.cls } : null}
+            onMove={g.userMove}
+          />
+          {g.over && modal && (
+            <div className="over">
+              <div className="over-card">
+                <button className="over-close" onClick={() => setModal(false)} aria-label="닫기">
+                  <IconClose />
+                </button>
+                <Avatar spec={g.over.winner === null || won ? USER_AVATAR : c.bot.avatar} size={64} ring={won} />
+                <h2>{g.over.winner === null ? '무승부' : won ? '승리!' : '패배'}</h2>
+                <p className="muted">
+                  {g.over.reason} · <span className="num">{g.over.result}</span>
+                </p>
+                <button className="btn primary big" disabled={!g.savedId} onClick={review}>
+                  게임 리뷰 보기
+                </button>
+                <div className="row">
+                  <button className="btn" onClick={() => g.start(c)}>
+                    재대국
+                  </button>
+                  <button className="btn" onClick={g.toSetup}>
+                    다른 상대
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        {orientation === userColor ? userBar : botBar}
+      </div>
+
+      <aside className="side">
+        <div className="opponent m-second">
+          <Avatar spec={c.bot.avatar} size={48} />
+          <div className="bubble">
+            <b>{c.bot.name}</b>
+            {g.speech || '…'}
+          </div>
+        </div>
+        {g.coach && (
+          <div className="coach-line m-second" style={{ borderLeft: `4px solid ${CLS_INFO[g.coach.cls].color}` }}>
+            <ClsIcon cls={g.coach.cls} size={24} />
+            <span>{coachText(g.coach)}</span>
+          </div>
+        )}
+        {playing ? (
+          <div className="tools m-first">
+            <button className="btn tool" onClick={() => confirm('기권할까요?') && g.resign()}>
+              <IconFlag />
+              기권
+            </button>
+            <button className="btn tool" onClick={g.takeback} disabled={g.moves.length === 0}>
+              <IconUndo />
+              무르기
+            </button>
+            <button className="btn tool" onClick={g.requestHint} disabled={g.turn !== userColor || g.hint.stage === 2}>
+              <IconBulb />
+              {g.hint.stage === 1 ? '힌트 더' : '힌트'}
+            </button>
+            <button className="btn tool" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}>
+              <IconFlip />
+              뒤집기
+            </button>
+          </div>
+        ) : (
+          <div className="tools three m-first">
+            <button className="btn primary" disabled={!g.savedId} onClick={review}>
+              게임 리뷰
+            </button>
+            <button className="btn" onClick={() => g.start(c)}>
+              재대국
+            </button>
+            <button className="btn" onClick={g.toSetup}>
+              다른 상대
+            </button>
+          </div>
+        )}
+        <div className="moves">
+          <div className="moves-head">{opening ?? '시작 포지션'}</div>
+          <div className="move-list short" ref={listRef}>
+            {pairs.map(([w, b], i) => (
+              <div className="move-row" key={i}>
+                <span className="move-no">{i + 1}.</span>
+                <span className="mv">{w}</span>
+                <span className="mv">{b ?? ''}</span>
+              </div>
+            ))}
+            {pairs.length === 0 && (
+              <p className="muted small" style={{ padding: '8px 14px' }}>
+                {userColor === 'w' ? '첫 수를 두세요.' : '상대가 생각 중이에요…'}
+              </p>
+            )}
+          </div>
+        </div>
+        <label className="switch">
+          <input
+            type="checkbox"
+            checked={c.coach}
+            onChange={(e) => {
+              g.setCoachEnabled(e.target.checked);
+              updateSettings({ coachMode: e.target.checked });
+            }}
+          />
+          <span>
+            실시간 코칭
+            <small>둘 때마다 수를 평가하고 더 좋은 수를 알려줘요</small>
+          </span>
+        </label>
+      </aside>
+    </div>
+  );
+}
+
+function SetupView({ onStart }: { onStart: ReturnType<typeof useBotGame>['start'] }) {
+  const s = useSettings();
+  const [bot, setBot] = useState<Bot>(getBot(s.lastBotId));
+  const [color, setColor] = useState<'w' | 'b' | 'random'>(s.lastColor);
+  const [timeKey, setTimeKey] = useState(TIME_CONTROLS.some((t) => t.key === s.lastTime) ? s.lastTime : 'none');
+  const [coach, setCoach] = useState(s.coachMode);
+  const startFen = useMemo(() => new Chess().fen(), []);
+
+  function start() {
+    const userColor: Color = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
+    updateSettings({ lastBotId: bot.id, lastColor: color, lastTime: timeKey, coachMode: coach });
+    onStart({ bot, userColor, time: TIME_CONTROLS.find((t) => t.key === timeKey)!, coach });
+  }
+
+  return (
+    <div className="setup">
+      <div className="setup-preview" aria-hidden>
+        <Board fen={startFen} orientation={color === 'b' ? 'b' : 'w'} />
+      </div>
+      <div className="setup-panel">
+        <div className="hero">
+          <Avatar spec={bot.avatar} size={76} ring />
+          <div>
+            <h1>
+              {bot.name}
+              <span className="elo">{bot.id === 'engine' ? '최강' : bot.elo}</span>
+            </h1>
+            <p>{bot.desc}</p>
+          </div>
+        </div>
+        <div className="bot-grid" role="listbox" aria-label="상대 선택">
+          {BOTS.map((b) => (
+            <button key={b.id} role="option" aria-selected={b.id === bot.id} className={'bot' + (b.id === bot.id ? ' on' : '')} onClick={() => setBot(b)}>
+              <Avatar spec={b.avatar} size={40} />
+              <span className="bot-text">
+                <span className="bot-name">{b.name}</span>
+                <span className="bot-meta">
+                  {b.group} · {b.id === 'engine' ? '최강' : b.elo}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="card opts">
+          <div className="opt">
+            <span className="opt-label">내 색</span>
+            <div className="seg">
+              {(
+                [
+                  ['w', '백'],
+                  ['random', '랜덤'],
+                  ['b', '흑'],
+                ] as const
+              ).map(([v, l]) => (
+                <button key={v} className={color === v ? 'on' : ''} onClick={() => setColor(v)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="opt">
+            <span className="opt-label">시간</span>
+            <div className="chips">
+              {TIME_CONTROLS.map((t) => (
+                <button key={t.key} className={'chip' + (timeKey === t.key ? ' on' : '')} onClick={() => setTimeKey(t.key)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="switch">
+            <input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} />
+            <span>
+              실시간 코칭
+              <small>둘 때마다 수를 평가하고 더 좋은 수를 알려줘요</small>
+            </span>
+          </label>
+        </div>
+        <button className="btn primary big setup-start" onClick={start}>
+          대국 시작
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,226 @@
+import { Chess, type Color, type PieceSymbol, type Square, type Move } from 'chess.js';
+
+export const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+export const PIECE_KO: Record<PieceSymbol, string> = {
+  p: '폰',
+  n: '나이트',
+  b: '비숍',
+  r: '룩',
+  q: '퀸',
+  k: '킹',
+};
+
+/** 받침 유무에 따라 을/를, 이/가, 으로/로 선택 */
+export function josa(word: string, pair: '을를' | '이가' | '은는' | '으로로' | '과와'): string {
+  const last = word.charCodeAt(word.length - 1);
+  let hasBatchim = false;
+  let rieul = false;
+  if (last >= 0xac00 && last <= 0xd7a3) {
+    const jong = (last - 0xac00) % 28;
+    hasBatchim = jong !== 0;
+    rieul = jong === 8;
+  } else {
+    // 영문/숫자/기호(체스 기보): 읽는 소리 기준 근사
+    const ch = word.replace(/[+#!?]+$/, '').slice(-1).toLowerCase();
+    hasBatchim = /[136780lmnr]/.test(ch);
+    rieul = /[178l]/.test(ch);
+  }
+  switch (pair) {
+    case '을를':
+      return word + (hasBatchim ? '을' : '를');
+    case '이가':
+      return word + (hasBatchim ? '이' : '가');
+    case '은는':
+      return word + (hasBatchim ? '은' : '는');
+    case '과와':
+      return word + (hasBatchim ? '과' : '와');
+    case '으로로':
+      return word + (hasBatchim && !rieul ? '으로' : '로');
+  }
+}
+
+/** 백 기준 물질 차(폰=1) */
+export function materialBalance(chess: Chess): number {
+  let s = 0;
+  for (const row of chess.board()) {
+    for (const p of row) {
+      if (!p) continue;
+      s += (p.color === 'w' ? 1 : -1) * VALUE[p.type];
+    }
+  }
+  return s;
+}
+
+/** 킹·폰을 제외한 기물 수(엔드게임 판정용) */
+export function minorMajorCount(chess: Chess): number {
+  let n = 0;
+  for (const row of chess.board()) for (const p of row) if (p && p.type !== 'k' && p.type !== 'p') n++;
+  return n;
+}
+
+export function uciToMove(uci: string) {
+  return {
+    from: uci.slice(0, 2) as Square,
+    to: uci.slice(2, 4) as Square,
+    promotion: (uci.length > 4 ? uci[4] : undefined) as PieceSymbol | undefined,
+  };
+}
+
+export function moveToUci(m: Pick<Move, 'from' | 'to' | 'promotion'>): string {
+  return m.from + m.to + (m.promotion ?? '');
+}
+
+/** 안전하게 수를 두고 Move 반환(불법이면 null) */
+export function tryMove(chess: Chess, uci: string): Move | null {
+  try {
+    return chess.move(uciToMove(uci));
+  } catch {
+    return null;
+  }
+}
+
+/** UCI 수열 → SAN 수열 */
+export function pvToSan(fen: string, pv: string[], max = 8): string[] {
+  const c = new Chess(fen);
+  const out: string[] = [];
+  for (const u of pv.slice(0, max)) {
+    const m = tryMove(c, u);
+    if (!m) break;
+    out.push(m.san);
+  }
+  return out;
+}
+
+/** 기보 표기: "12. Nf3" / "12... Nf6" */
+export function moveLabel(fen: string, san: string): string {
+  const parts = fen.split(' ');
+  const n = parts[5] ?? '1';
+  return parts[1] === 'w' ? `${n}. ${san}` : `${n}... ${san}`;
+}
+
+/** SAN 수열을 번호 붙은 문자열로 */
+export function formatLine(fen: string, sans: string[]): string {
+  const parts = fen.split(' ');
+  let n = parseInt(parts[5] ?? '1', 10);
+  let white = parts[1] === 'w';
+  const out: string[] = [];
+  sans.forEach((s, i) => {
+    if (white) out.push(`${n}. ${s}`);
+    else out.push(i === 0 ? `${n}... ${s}` : s);
+    if (!white) n++;
+    white = !white;
+  });
+  return out.join(' ');
+}
+
+export interface PvMaterialResult {
+  /** 수열을 따라간 뒤 물질 변화(백 기준) */
+  delta: number;
+  /** 수열 중 처음 잡힌 기물 정보 */
+  captures: { by: Color; piece: PieceSymbol; square: Square; san: string; ply: number; cum: number }[];
+}
+
+/**
+ * fen에서 pv를 plies 만큼 따라가며 물질 변화를 계산.
+ * 교환 도중에 멈추지 않도록 마지막 수가 잡기면 최대 4수 더 진행.
+ */
+export function pvMaterial(fen: string, pv: string[], plies = 6): PvMaterialResult {
+  const c = new Chess(fen);
+  const start = materialBalance(c);
+  const captures: PvMaterialResult['captures'] = [];
+  let i = 0;
+  for (; i < pv.length; i++) {
+    const m = tryMove(c, pv[i]);
+    if (!m) break;
+    if (m.captured)
+      captures.push({ by: m.color, piece: m.captured, square: m.to, san: m.san, ply: i, cum: materialBalance(c) - start });
+    if (i + 1 >= plies) {
+      const extend = m.captured || m.isPromotion();
+      if (!extend || i + 1 >= plies + 4) {
+        i++;
+        break;
+      }
+    }
+  }
+  return { delta: materialBalance(c) - start, captures };
+}
+
+/** 특정 칸의 기물이 공격하는 상대 기물들(가치 3 이상 또는 킹) */
+export function forkTargets(chess: Chess, square: Square): { square: Square; piece: PieceSymbol }[] {
+  const me = chess.get(square);
+  if (!me) return [];
+  const out: { square: Square; piece: PieceSymbol }[] = [];
+  for (const row of chess.board()) {
+    for (const p of row) {
+      if (!p || p.color === me.color) continue;
+      if (p.type !== 'k' && VALUE[p.type] < 3) continue;
+      // 자기보다 싼 기물이 비싼 기물을 공격할 때만 의미 있는 포크(킹은 항상)
+      if (p.type !== 'k' && VALUE[p.type] <= VALUE[me.type] && me.type !== 'n') continue;
+      const atk = chess.attackers(p.square, me.color);
+      if (atk.includes(square)) out.push({ square: p.square, piece: p.type });
+    }
+  }
+  return out;
+}
+
+export function sideName(c: Color) {
+  return c === 'w' ? '백' : '흑';
+}
+
+export function kingSquare(chess: Chess, color: Color): Square | null {
+  for (const row of chess.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square;
+  return null;
+}
+
+/**
+ * 수열에서 "결정적으로" 잃은/얻은 기물: 해당 색 기준 누적 물질이 가장 낮아지는(lose) / 높아지는(gain) 잡기.
+ * 교환 중 잠깐 잡혔다가 되찾는 기물을 잘못 지목하지 않기 위함.
+ */
+export function decisiveCapture(
+  res: PvMaterialResult,
+  pov: Color,
+  kind: 'lose' | 'gain',
+  maxPly = 99,
+): PvMaterialResult['captures'][number] | undefined {
+  const sgn = pov === 'w' ? 1 : -1;
+  let best: PvMaterialResult['captures'][number] | undefined;
+  for (const c of res.captures) {
+    if (c.ply > maxPly) continue;
+    const isOpp = c.by !== pov;
+    if (kind === 'lose' ? !isOpp : isOpp) continue;
+    if (!best) best = c;
+    else if (kind === 'lose' ? c.cum * sgn < best.cum * sgn : c.cum * sgn > best.cum * sgn) best = c;
+  }
+  return best;
+}
+
+/**
+ * 지정한 색의 "무방비/손해 교환" 기물(가치 3 이상) 탐지.
+ * 공격받는데 지키는 기물이 없거나, 더 싼 기물에게 공격받는 경우.
+ * 반환: 가장 비싼 기물과 그것을 잡는 상대의 가장 싼 수(SAN)
+ */
+export function hangingPiece(fen: string, color: Color): { square: Square; piece: PieceSymbol; san: string } | null {
+  const c = new Chess(fen);
+  if (c.turn() === color) return null; // 상대 차례여야 의미 있음
+  const opp: Color = color === 'w' ? 'b' : 'w';
+  let found: { square: Square; piece: PieceSymbol; san: string; v: number } | null = null;
+  for (const row of c.board()) {
+    for (const p of row) {
+      if (!p || p.color !== color || p.type === 'k' || VALUE[p.type] < 3) continue;
+      const atk = c.attackers(p.square, opp);
+      if (atk.length === 0) continue;
+      const def = c.attackers(p.square, color);
+      const minAtk = Math.min(...atk.map((s) => VALUE[c.get(s)!.type] || 100));
+      if (def.length > 0 && minAtk >= VALUE[p.type]) continue;
+      // 실제로 잡을 수 있는 합법수(핀 등 고려)
+      const caps = c
+        .moves({ verbose: true })
+        .filter((m) => m.to === p.square && m.captured)
+        .sort((a, b) => (VALUE[a.piece] || 100) - (VALUE[b.piece] || 100));
+      if (!caps.length) continue;
+      if (!found || VALUE[p.type] > found.v) found = { square: p.square, piece: p.type, san: caps[0].san, v: VALUE[p.type] };
+    }
+  }
+  return found ? { square: found.square, piece: found.piece, san: found.san } : null;
+}

@@ -1,0 +1,306 @@
+import { useLayoutEffect, useMemo, useRef, useState, useEffect, type PointerEvent as RPointerEvent } from 'react';
+import { Chess, type Color, type Square, type PieceSymbol } from 'chess.js';
+import { BOARD_THEMES, useSettings } from '../store/settings';
+import { CLS_INFO, type Cls } from '../review/types';
+import { kingSquare } from './util';
+
+export interface Arrow {
+  from: string;
+  to: string;
+  color: string;
+}
+
+export interface BoardProps {
+  fen: string;
+  orientation: Color;
+  interactive?: boolean;
+  /** 사용자가 움직일 수 있는 색(기본: 둘 차례) */
+  moveColor?: Color;
+  lastMove?: [string, string] | null;
+  arrows?: Arrow[];
+  badge?: { square: string; cls: Cls } | null;
+  highlight?: string[];
+  /** fen이 바뀔 때 lastMove를 미끄러지듯 보여줄지(뒤로 가기 등에서는 false) */
+  animate?: boolean;
+  onMove?: (uci: string) => void;
+}
+
+const FILES = 'abcdefgh';
+const BASE = import.meta.env.BASE_URL;
+
+export function pieceUrl(color: Color, type: PieceSymbol) {
+  return `${BASE}pieces/${color}${type.toUpperCase()}.svg`;
+}
+
+function sqName(file: number, rank: number): Square {
+  return (FILES[file] + (rank + 1)) as Square;
+}
+
+/** 칸 → 화면 격자 좌표 */
+function toGrid(sq: string, orientation: Color) {
+  const file = FILES.indexOf(sq[0]);
+  const rank = parseInt(sq[1], 10) - 1;
+  return { fx: orientation === 'w' ? file : 7 - file, fy: orientation === 'w' ? 7 - rank : rank };
+}
+
+interface Drag {
+  from: Square;
+  x: number;
+  y: number;
+  moved: boolean;
+  wasSelected: boolean;
+}
+
+export default function Board(props: BoardProps) {
+  const { fen, orientation, interactive = false, lastMove, arrows = [], badge, highlight = [], animate = true, onMove } = props;
+  const settings = useSettings();
+  const theme = BOARD_THEMES[settings.boardTheme];
+  const chess = useMemo(() => {
+    try {
+      return new Chess(fen);
+    } catch {
+      return new Chess();
+    }
+  }, [fen]);
+  const turn = chess.turn();
+  const movable = interactive && (props.moveColor ?? turn) === turn;
+
+  const [selected, setSelected] = useState<Square | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null);
+  const [anim, setAnim] = useState<{ to: string; dx: number; dy: number; id: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const prevFen = useRef(fen);
+  const droppedByDrag = useRef(false);
+
+  // 새 포지션: 선택 해제 + 이동 애니메이션
+  useLayoutEffect(() => {
+    if (prevFen.current === fen) return;
+    prevFen.current = fen;
+    setSelected(null);
+    setDrag(null);
+    setPromo(null);
+    const skip = droppedByDrag.current;
+    droppedByDrag.current = false;
+    if (!animate || skip || !lastMove) {
+      setAnim(null);
+      return;
+    }
+    const a = toGrid(lastMove[0], orientation);
+    const b = toGrid(lastMove[1], orientation);
+    setAnim((p) => ({ to: lastMove[1], dx: (a.fx - b.fx) * 100, dy: (a.fy - b.fy) * 100, id: (p?.id ?? 0) + 1 }));
+  }, [fen, animate, lastMove, orientation]);
+
+  useEffect(() => {
+    if (!interactive) setSelected(null);
+  }, [interactive]);
+
+  const targets = useMemo(() => {
+    if (!selected || !movable) return [] as { to: Square; capture: boolean }[];
+    const seen = new Set<string>();
+    return chess
+      .moves({ square: selected, verbose: true })
+      .filter((m) => (seen.has(m.to) ? false : (seen.add(m.to), true)))
+      .map((m) => ({ to: m.to, capture: !!m.captured }));
+  }, [selected, movable, chess]);
+
+  const checkSq = chess.inCheck() ? kingSquare(chess, turn) : null;
+
+  function squareAt(clientX: number, clientY: number): Square | null {
+    const el = ref.current;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const fx = Math.floor(((clientX - r.left) / r.width) * 8);
+    const fy = Math.floor(((clientY - r.top) / r.height) * 8);
+    if (fx < 0 || fx > 7 || fy < 0 || fy > 7) return null;
+    return sqName(orientation === 'w' ? fx : 7 - fx, orientation === 'w' ? 7 - fy : fy);
+  }
+
+  function relPos(clientX: number, clientY: number) {
+    const r = ref.current!.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top };
+  }
+
+  function attempt(from: Square, to: Square, byDrag: boolean): boolean {
+    const legal = chess.moves({ square: from, verbose: true }).filter((m) => m.to === to);
+    if (!legal.length) return false;
+    if (legal.some((m) => m.promotion)) {
+      setPromo({ from, to });
+      droppedByDrag.current = byDrag;
+      return true;
+    }
+    setSelected(null);
+    droppedByDrag.current = byDrag;
+    onMove?.(from + to);
+    return true;
+  }
+
+  function onPointerDown(e: RPointerEvent<HTMLDivElement>) {
+    if (promo || e.button > 0) return;
+    const sq = squareAt(e.clientX, e.clientY);
+    if (!sq) return;
+    if (movable && selected && sq !== selected && targets.some((t) => t.to === sq)) {
+      attempt(selected, sq, false);
+      return;
+    }
+    const p = chess.get(sq);
+    if (movable && p && p.color === turn) {
+      setSelected(sq);
+      const { x, y } = relPos(e.clientX, e.clientY);
+      setDrag({ from: sq, x, y, moved: false, wasSelected: selected === sq });
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } else {
+      setSelected(null);
+    }
+  }
+
+  function onPointerMove(e: RPointerEvent<HTMLDivElement>) {
+    if (!drag) return;
+    const { x, y } = relPos(e.clientX, e.clientY);
+    const moved = drag.moved || Math.hypot(x - drag.x, y - drag.y) > 6;
+    setDrag({ ...drag, x, y, moved });
+  }
+
+  function onPointerUp(e: RPointerEvent<HTMLDivElement>) {
+    if (!drag) return;
+    const sq = squareAt(e.clientX, e.clientY);
+    const d = drag;
+    setDrag(null);
+    if (d.moved) {
+      if (sq && sq !== d.from) attempt(d.from, sq, true);
+    } else if (d.wasSelected) setSelected(null);
+  }
+
+  const squares = [];
+  for (let fy = 0; fy < 8; fy++) {
+    for (let fx = 0; fx < 8; fx++) {
+      const file = orientation === 'w' ? fx : 7 - fx;
+      const rank = orientation === 'w' ? 7 - fy : fy;
+      const sq = sqName(file, rank);
+      const light = (file + rank) % 2 === 1;
+      const p = chess.get(sq);
+      const isLast = lastMove && (lastMove[0] === sq || lastMove[1] === sq);
+      const t = targets.find((x) => x.to === sq);
+      const ghosted = drag?.moved && drag.from === sq;
+      const sliding = anim && anim.to === sq;
+      squares.push(
+        <div key={sq} className={'sq' + (light ? ' l' : ' d')} data-square={sq}>
+          {isLast && <div className="sq-last" />}
+          {highlight.includes(sq) && <div className="sq-hint" />}
+          {selected === sq && <div className="sq-sel" />}
+          {checkSq === sq && <div className="sq-check" />}
+          {settings.coords && fx === 0 && <span className="coord coord-rank">{rank + 1}</span>}
+          {settings.coords && fy === 7 && <span className="coord coord-file">{FILES[file]}</span>}
+          {p && (
+            <img
+              key={sliding ? `a${anim.id}` : 's'}
+              className={'piece' + (sliding ? ' slide' : '')}
+              src={pieceUrl(p.color, p.type)}
+              alt=""
+              draggable={false}
+              style={{
+                ...(ghosted ? { opacity: 0.25 } : null),
+                ...(sliding ? { ['--dx' as string]: `${anim.dx}%`, ['--dy' as string]: `${anim.dy}%` } : null),
+              }}
+            />
+          )}
+          {t && <div className={t.capture ? 'sq-capture' : 'sq-dot'} />}
+        </div>,
+      );
+    }
+  }
+
+  const center = (s: string) => {
+    const g = toGrid(s, orientation);
+    return { x: g.fx * 100 + 50, y: g.fy * 100 + 50, ...g };
+  };
+  const dragPiece = drag?.moved ? chess.get(drag.from) : null;
+
+  return (
+    <div className="board-wrap">
+      <div
+        ref={ref}
+        className={'board' + (movable ? ' movable' : '')}
+        style={{ ['--light' as string]: theme.light, ['--dark' as string]: theme.dark }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => setDrag(null)}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {squares}
+        {arrows.length > 0 && (
+          <svg className="arrows" viewBox="0 0 800 800" aria-hidden>
+            {arrows.map((a, i) => {
+              const s = center(a.from);
+              const t = center(a.to);
+              const len = Math.hypot(t.x - s.x, t.y - s.y) || 1;
+              const ux = (t.x - s.x) / len;
+              const uy = (t.y - s.y) / len;
+              const head = 36;
+              const ex = t.x - ux * head;
+              const ey = t.y - uy * head;
+              const px = -uy * 27;
+              const py = ux * 27;
+              return (
+                <g key={i} opacity={0.85}>
+                  <line x1={s.x + ux * 16} y1={s.y + uy * 16} x2={ex} y2={ey} stroke={a.color} strokeWidth={17} strokeLinecap="round" />
+                  <polygon points={`${t.x - ux * 2},${t.y - uy * 2} ${ex + px},${ey + py} ${ex - px},${ey - py}`} fill={a.color} />
+                </g>
+              );
+            })}
+          </svg>
+        )}
+        {badge && settings.showBadgesOnBoard && (() => {
+          const c = center(badge.square);
+          const info = CLS_INFO[badge.cls];
+          return (
+            <div
+              key={badge.square + badge.cls}
+              className="board-badge"
+              style={{
+                left: `${(c.fx + (c.fx === 7 ? 0.66 : 0.8)) * 12.5}%`,
+                top: `${(c.fy - (c.fy === 0 ? -0.04 : 0.2)) * 12.5}%`,
+                background: info.color,
+              }}
+              title={info.ko}
+            >
+              {info.sym}
+            </div>
+          );
+        })()}
+        {dragPiece && drag && (
+          <img className="piece drag-ghost" src={pieceUrl(dragPiece.color, dragPiece.type)} alt="" draggable={false} style={{ left: drag.x, top: drag.y }} />
+        )}
+        {promo && (
+          <div className="promo-overlay" onPointerDown={(e) => (e.stopPropagation(), setPromo(null))}>
+            {(() => {
+              const c = center(promo.to);
+              const down = c.fy === 0;
+              return (
+                <div className="promo-col" style={{ left: `${c.fx * 12.5}%`, top: down ? 0 : undefined, bottom: down ? undefined : 0, flexDirection: down ? 'column' : 'column-reverse' }}>
+                  {(['q', 'n', 'r', 'b'] as PieceSymbol[]).map((pt) => (
+                    <button
+                      key={pt}
+                      className="promo-btn"
+                      aria-label={pt}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        const pr = promo;
+                        setPromo(null);
+                        setSelected(null);
+                        onMove?.(pr.from + pr.to + pt);
+                      }}
+                    >
+                      <img src={pieceUrl(turn, pt)} alt="" draggable={false} />
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
