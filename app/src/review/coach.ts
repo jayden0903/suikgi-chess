@@ -155,7 +155,7 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
     const what = loss >= 1 ? `${materialKo(loss)} 손해예요` : loss <= -1 ? `${materialKo(-loss)} 이득이지만 형세는 나빠져요` : '물질은 같아도 형세가 나빠져요';
     const rw = x.replyWhy?.text ?? '';
     // 단순한 체크 대응(킹 피하기·사이 막기)은 당연한 수라 말하지 않음
-    const sharp = /잡아|노려|포크|체크|메이트|승격|피해요|막아요|희생|되찾는/.test(rw) && !/더 활발한|더 좋은 자리|전개|중앙/.test(rw) && !/^(킹을 안전한 칸으로 피해요|사이를 막아 체크를 피해요)$/.test(rw);
+    const sharp = /잡아|잡으며|빼내요|노려|포크|체크|메이트|승격|피해요|막아요|희생|되찾는/.test(rw) && !/더 활발한|더 좋은 자리|전개|중앙/.test(rw) && !/^(킹을 안전한 칸으로 피해요|사이를 막아 체크를 피해요)$/.test(rw);
     // 바로 위에서 같은 수(무방비 기물을 잡는 수)를 이미 말했으면 생략
     const said = [x.lostPiece?.san].filter(Boolean).some((sn) => sn!.replace(/[+#]/g, '') === (m.replyLine[0] ?? '').replace(/[+#]/g, ''));
     const intro = sharp && !said && m.replyLine[0] ? `상대는 ${josa(m.replyLine[0], '으로로')} ${rw}. ` : '';

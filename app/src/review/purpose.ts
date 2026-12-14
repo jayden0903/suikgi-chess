@@ -106,7 +106,7 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
     if (retake && m.to === retake.sq && VALUE[m.captured] <= retake.value) parts.push(`${josa(cap, '을를')} 되잡아요`);
     else if (threat && threat.square === m.from && !(recapture && VALUE[m.piece] > VALUE[m.captured] && canEscape())) {
       const tp = PIECE_KO[threat.piece];
-      if (!recapture) parts.push(`공격받던 ${josa(tp, '이가')} ${josa(cap, '을를')} 잡고 빠져나와요`);
+      if (!recapture) parts.push(`${josa(cap, '을를')} 잡으며 공격받던 ${josa(tp, '을를')} 빼내요`);
       else if (VALUE[m.piece] > VALUE[m.captured]) parts.push(`어차피 잡힐 ${josa(tp, '으로로')} ${josa(cap, '이가')}라도 잡아요`.replace('가라도', '라도'));
       else if (VALUE[m.piece] < VALUE[m.captured]) parts.push(gain > 0 ? `공격받던 ${josa(tp, '으로로')} 더 비싼 ${josa(cap, '을를')} 잡아요` : `공격받던 ${josa(tp, '으로로')} ${josa(cap, '을를')} 잡아요`);
       else parts.push(`공격받던 ${josa(tp, '으로로')} ${josa(cap, '을를')} 잡아 맞바꿔요`);
