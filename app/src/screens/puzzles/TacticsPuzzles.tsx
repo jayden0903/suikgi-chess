@@ -94,7 +94,7 @@ export default function TacticsPuzzles() {
    */
   async function leaveCurrent(): Promise<TacticsState | null> {
     if (!t || recorded.current || !(phase === 'play' || phase === 'wait' || phase === 'intro')) return null;
-    if (hint > 0 || failed || step > 1) return record(false);
+    if (hint > 0 || failed || step > 1 || phase === 'wait') return record(false);
     const s = await markSeen(t.id);
     setSt(s);
     return s;
@@ -169,9 +169,17 @@ export default function TacticsPuzzles() {
     });
   }
 
+  // 기록을 저장하는 동안 다른 버튼을 눌러 문제가 엇갈리지 않게
+  const leaving = useRef(false);
   async function skipOrNext() {
-    const s = await leaveCurrent();
-    next(s ?? st);
+    if (leaving.current) return;
+    leaving.current = true;
+    try {
+      const s = await leaveCurrent();
+      next(s ?? st, theme);
+    } finally {
+      leaving.current = false;
+    }
   }
 
   if (err) return <div className="error">{err}</div>;
@@ -295,7 +303,7 @@ export default function TacticsPuzzles() {
               <>
                 다음 퍼즐 <IconPlayFill size={16} />
               </>
-            ) : hint > 0 || failed || step > 1 ? (
+            ) : hint > 0 || failed || step > 1 || phase === 'wait' ? (
               '건너뛰기 (실패로 기록)'
             ) : (
               '건너뛰기'
@@ -312,9 +320,15 @@ export default function TacticsPuzzles() {
                   key={f.key}
                   className={'chip' + (theme === f.key ? ' on' : '')}
                   onClick={async () => {
+                    if (leaving.current) return;
+                    leaving.current = true;
                     setTheme(f.key);
-                    const s = await leaveCurrent();
-                    next(s ?? st, f.key);
+                    try {
+                      const s = await leaveCurrent();
+                      next(s ?? st, f.key);
+                    } finally {
+                      leaving.current = false;
+                    }
                   }}
                 >
                   {f.label}

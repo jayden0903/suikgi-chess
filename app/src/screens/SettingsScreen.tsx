@@ -113,7 +113,8 @@ export default function SettingsScreen() {
               e.target.value = '';
               if (!f) return;
               try {
-                setMsg(`${await importAll(await f.text())}개 게임을 가져왔어요.`);
+                const n = await importAll(await f.text());
+                setMsg(n > 0 ? `${n}개 게임을 가져왔어요. 학습 기록도 합쳤어요.` : '새로 가져올 게임은 없었어요. 백업에 학습 기록이 있으면 합쳤어요.');
               } catch {
                 setMsg('백업 파일을 읽지 못했어요.');
               }
