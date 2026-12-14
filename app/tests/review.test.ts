@@ -97,6 +97,18 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
         }
   });
 
+  it('실수에는 "이대로 두면" 수순과 결과(물질·승률)를 보여줌', () => {
+    const nxe5 = san(reviews.hang, 'Nxe5');
+    if (BAD_CLS.includes(nxe5.cls)) {
+      const t = nxe5.notes.join(' ');
+      expect(t).toMatch(/이대로 두면: 4\.\.\. /);
+      expect(t).toMatch(/백 승률 \d+% → \d+%/);
+      expect(t).toMatch(/손해예요|이득이지만|물질은 같아도/);
+    }
+    // 메이트 허용은 메이트 수순을 이미 보여주므로 중복하지 않음
+    expect(san(reviews.hang, 'Be2').notes.join(' ')).not.toMatch(/이대로 두면/);
+  });
+
   it('모든 수에 설명과 일관된 필드가 있음', () => {
     for (const r of Object.values(reviews)) {
       expect(r.evals.length).toBe(r.moves.length + 1);

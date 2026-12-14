@@ -11,7 +11,21 @@ export interface ExplainExtra {
   forkPieces?: PieceSymbol[];
   sacPiece?: PieceSymbol;
   opening?: string | null;
+  /** 둔 수 + 보여주는 상대 진행을 따라갔을 때 둔 쪽의 물질 변화(폰=1, 양수=손해·음수=이득) */
+  lineLoss?: number;
+  /** 위 계산에 쓴(=보여줄) 상대 진행 수 */
+  lineLen?: number;
 }
+
+/** 물질 손해를 말로: 1 → "폰 1개", 3 → "나이트·비숍 1개만큼" … */
+export function materialKo(n: number): string {
+  if (n >= 9) return `퀸 1개만큼(${n}점)`;
+  if (n >= 5) return `룩 1개만큼(${n}점)`;
+  if (n >= 3) return `나이트·비숍 1개만큼(${n}점)`;
+  return `폰 ${n}개`;
+}
+
+const pct = (w: number) => `${Math.round(w * 100)}%`;
 
 const HEADLINE: Record<MoveReview['cls'], (san: string) => string> = {
   book: (s) => `${s}: 정석 수예요`,
@@ -85,11 +99,13 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
     );
   else if (t.has('missedWin') && x.winPiece) out.push(`${josa(best, '으로로')} ${josa(PIECE_KO[x.winPiece.piece], '을를')} 얻을 수 있었어요.`);
   for (const tag of ['earlyQueen', 'kingWalk', 'fPawn'] as Tag[]) if (t.has(tag)) out.push(TAG_INFO[tag].tip);
-  // 구체적 원인을 못 찾았으면 상대의 좋은 응수를 보여줌(항상 사실인 정보)
-  if (!out.some((s) => !s.startsWith('상대가 직전에'))) {
-    if (m.replyLine.length) out.push(`이 수 뒤 상대의 좋은 응수: ${formatLine(m.fenAfter, m.replyLine.slice(0, 3))}`);
-    else out.push(`${josa(best, '이가')} 더 나은 수였어요.`);
-  }
+  // "이대로 두면 어떻게 되나": 상대 최선 진행 + 물질 손해 + 승률 변화(메이트 허용·수순을 이미 보여준 경우 제외)
+  const lineShown = t.has('allowedMate') || (t.has('hanging') && (x.lostPiece?.ply ?? 1) > 1);
+  if (!lineShown && m.replyLine.length) {
+    const loss = x.lineLoss ?? 0;
+    const what = loss >= 1 ? `${materialKo(loss)} 손해예요` : loss <= -1 ? `${materialKo(-loss)} 이득이지만 형세는 나빠져요` : '물질은 같아도 형세가 나빠져요';
+    out.push(`이대로 두면: ${formatLine(m.fenAfter, m.replyLine.slice(0, x.lineLen ?? 4))} → ${what}. ${sideName(m.color)} 승률 ${pct(m.winBefore)} → ${pct(m.winAfter)}.`);
+  } else if (!out.length) out.push(`${josa(best, '이가')} 더 나은 수였어요.`);
   return out;
 }
 

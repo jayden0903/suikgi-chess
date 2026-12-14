@@ -8,13 +8,13 @@ import { judgeMove } from '../../review/attempt';
 import { BAD_CLS, type Cls, type GameReview, type MoveReview } from '../../review/types';
 import { stopPlies } from '../../review/classify';
 import { formatScore } from '../../review/winprob';
-import { josa, uciToMove } from '../../chess/util';
+import { josa, moveLabel, uciToMove } from '../../chess/util';
 import { play, playForSan } from '../../chess/sound';
 import { getGame, getReview, saveReview, type GameRecord } from '../../store/db';
 import { DEPTH_VALUE, useSettings } from '../../store/settings';
 import { useNav } from '../../nav';
 import { EvalBar, EvalGraph, Progress } from '../../ui/widgets';
-import { IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlayFill, IconPrev } from '../../ui/icons';
+import { IconClose, IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlayFill, IconPrev } from '../../ui/icons';
 import Summary from './Summary';
 import MovesPanel, { MoveStrip } from './MovesPanel';
 
@@ -22,9 +22,12 @@ const REVIEW_TAG = 'review';
 const RETRY_TAG = 'retry';
 const MARK_CLS: Cls[] = ['blunder', 'mistake', 'miss', 'brilliant', 'great'];
 
+/** best: 최선 진행(둔 수 대신) · reply: 둔 수 뒤 상대 최선 진행("이대로 두면") */
+export type LineSrc = 'best' | 'reply';
+
 export type Mode =
   | { kind: 'normal' }
-  | { kind: 'line'; idx: number }
+  | { kind: 'line'; src: LineSrc; idx: number; auto?: boolean }
   | { kind: 'retry'; checking?: boolean; result?: { ok: boolean; text: string; uci: string; fen?: string } };
 
 export default function ReviewGame({ gameId, initialPly }: { gameId: string; initialPly: number | null }) {
@@ -149,13 +152,12 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     [go],
   );
 
-  const lineData = useMemo(() => {
-    if (!move?.bestLine.length) return null;
-    const c = new Chess(move.fenBefore);
-    const fens = [move.fenBefore];
+  const buildLine = (fen0: string, sans0: string[]) => {
+    const c = new Chess(fen0);
+    const fens = [fen0];
     const last: ([string, string] | null)[] = [null];
     const sans: string[] = [];
-    for (const san of move.bestLine) {
+    for (const san of sans0) {
       try {
         const m = c.move(san);
         fens.push(c.fen());
@@ -165,17 +167,41 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
         break;
       }
     }
-    return { fens, last, sans };
-  }, [move]);
+    return { fens, last, sans, start: fen0 };
+  };
+  const bestData = useMemo(() => (move?.bestLine.length ? buildLine(move.fenBefore, move.bestLine) : null), [move]);
+  const replyData = useMemo(() => (move?.replyLine.length ? buildLine(move.fenAfter, move.replyLine) : null), [move]);
+  const lineSrc: LineSrc = mode.kind === 'line' ? mode.src : 'best';
+  const lineData = lineSrc === 'reply' ? replyData : bestData;
 
   const setLine = useCallback(
-    (idx: number) => {
-      if (!lineData) return;
+    (idx: number, src?: LineSrc, auto = false) => {
+      const s = src ?? lineSrc;
+      const data = s === 'reply' ? replyData : bestData;
+      if (!data) return;
+      setPlayTo(null);
       setForward(true);
-      setMode({ kind: 'line', idx: Math.max(0, Math.min(lineData.sans.length, idx)) });
+      setMode({ kind: 'line', src: s, idx: Math.max(0, Math.min(data.sans.length, idx)), auto });
+      // 모바일: 재생을 시작하면 보드가 보이도록 위로
+      if (auto && window.matchMedia('(max-width: 860px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [lineData],
+    [bestData, replyData, lineSrc],
   );
+
+  // 진행 자동 재생(0.9초 간격, 끝에서 멈춤)
+  useEffect(() => {
+    if (mode.kind !== 'line' || !mode.auto || !lineData) return;
+    if (mode.idx >= lineData.sans.length) {
+      setMode({ ...mode, auto: false });
+      return;
+    }
+    const t = setTimeout(() => {
+      const nxt = lineData.sans[mode.idx];
+      if (nxt) playForSan(nxt);
+      setMode({ ...mode, idx: mode.idx + 1 });
+    }, mode.idx === 0 ? 300 : 900);
+    return () => clearTimeout(t);
+  }, [mode, lineData]);
 
   // 키보드
   useEffect(() => {
@@ -260,13 +286,15 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   let animate = forward;
   if (mode.kind === 'normal' && move) {
     badge = { square: parsed.moves[ply - 1].to, cls: move.cls };
-    if (move.bestUci && !['best', 'book', 'brilliant', 'great'].includes(move.cls)) {
-      const b = uciToMove(move.bestUci);
-      arrows = [{ from: b.from, to: b.to, color: '#5f9e35' }];
-    }
+    // 실수한 수: 지금 보드에서 상대가 다음에 둘 수(빨간 화살표)
+    const r1 = replyData?.last[1];
+    if (r1 && BAD_CLS.includes(move.cls)) arrows = [{ from: r1[0], to: r1[1], color: '#d23c3c' }];
   } else if (mode.kind === 'line' && lineData) {
     fen = lineData.fens[mode.idx];
     lastMove = lineData.last[mode.idx];
+    // 다음에 둘 수를 미리 화살표로
+    const nx = lineData.last[mode.idx + 1];
+    if (nx) arrows = [{ from: nx[0], to: nx[1], color: mode.src === 'reply' ? '#d23c3c' : '#5f9e35' }];
   } else if (mode.kind === 'retry' && move) {
     fen = move.fenBefore;
     lastMove = ply > 1 ? [parsed.moves[ply - 2].from, parsed.moves[ply - 2].to] : null;
@@ -351,6 +379,21 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
             <span className="player-name">{nameOf(top)}</span>
             {accOf(top) && <span className="acc-chip">{accOf(top)}</span>}
           </div>
+          {mode.kind === 'line' && lineData && (
+            <div className={'line-banner ' + mode.src}>
+              <b>{mode.src === 'reply' ? '이대로 두면' : '최선 진행'}</b>
+              <span className="num">
+                {mode.idx === 0 ? (mode.src === 'reply' ? `${move?.san} 직후` : '실수 전 장면') : moveLabel(lineData.fens[mode.idx - 1], lineData.sans[mode.idx - 1])}
+                <span className="muted"> · {mode.idx}/{lineData.sans.length}</span>
+              </span>
+              <button className="icon-btn" aria-label={mode.auto ? '멈춤' : '재생'} onClick={() => setLine(mode.idx >= lineData.sans.length ? 0 : mode.idx, mode.src, !mode.auto)}>
+                {mode.auto ? <IconPause size={18} /> : <IconPlayFill size={18} />}
+              </button>
+              <button className="icon-btn" aria-label="닫기" onClick={() => setMode({ kind: 'normal' })}>
+                <IconClose size={18} />
+              </button>
+            </div>
+          )}
           <div className="board-area">
             <EvalBar score={curEval} orientation={orientation} />
             <Board
@@ -417,7 +460,8 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
                 review={review}
                 ply={ply}
                 mode={mode}
-                lineSans={lineData?.sans ?? null}
+                line={lineData ? { src: lineSrc, sans: lineData.sans } : null}
+                hasReply={!!replyData}
                 setMode={setMode}
                 setLine={setLine}
                 go={jump}

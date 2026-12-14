@@ -2009,3 +2009,41 @@ button.mv:hover {
   border-color: var(--accent);
   color: #fff;
 }
+.legend-arrow.red {
+  background: #d23c3c;
+}
+.btn.danger-soft {
+  border-color: color-mix(in srgb, #d23c3c 50%, transparent);
+  background: color-mix(in srgb, #d23c3c 12%, var(--surface));
+  color: var(--ink);
+}
+.cc-line.reply {
+  border-top-color: color-mix(in srgb, #d23c3c 50%, transparent);
+}
+.line-moves .mv.ahead {
+  opacity: 0.5;
+}
+.line-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #5f9e35 16%, var(--surface));
+  border: 1px solid color-mix(in srgb, #5f9e35 45%, transparent);
+}
+.line-banner.reply {
+  background: color-mix(in srgb, #d23c3c 14%, var(--surface));
+  border-color: color-mix(in srgb, #d23c3c 45%, transparent);
+}
+.line-banner b {
+  font-size: 14px;
+}
+.line-banner .num {
+  flex: 1;
+  font-weight: 800;
+  font-size: 15px;
+}
+.line-banner .icon-btn {
+  color: var(--ink);
+}

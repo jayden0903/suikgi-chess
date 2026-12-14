@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { decisiveCapture, forkTargets, formatLine, hangingPiece, josa, materialBalance, pvMaterial, pvToSan } from '../src/chess/util';
+import { decisiveCapture, forkTargets, formatLine, hangingPiece, josa, lineDelta, materialBalance, pvMaterial, pvToSan, settledLength } from '../src/chess/util';
+import { materialKo } from '../src/review/coach';
 import { estimateRating, evalBarRatio, formatScore, gameAccuracy, moveAccuracy, winFor, winWhite } from '../src/review/winprob';
 import { bucket, clsFromLoss, mateFor, stopPlies, terminalScore } from '../src/review/classify';
 import { detectOpening, invalidOpenings, isBookPosition, openingNameAt } from '../src/review/openings';
@@ -71,6 +72,27 @@ describe('물질·전술 유틸', () => {
     const b = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
     expect(formatLine(b, ['e5', 'Nf3', 'Nc6'])).toBe('1... e5 2. Nf3 Nc6');
     expect(pvToSan(fen, ['e2e5'])).toEqual([]); // 불법 수에서 멈춤
+  });
+});
+
+describe('"이대로 두면" 수순 계산', () => {
+  it('보여주는 수순 길이: 기본 4수, 잡기·체크로 끝나면 교환이 끝날 때까지(최대 8)', () => {
+    expect(settledLength(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'])).toBe(4);
+    expect(settledLength(['e4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Qd5'])).toBe(6); // dxe4 → Nxe4 되잡기까지
+    expect(settledLength(['a', 'b'])).toBe(2);
+    expect(settledLength(['a', 'b', 'c', 'Bxf7+', 'Kxf7', 'Ng5+', 'Kg8', 'Qxd8', 'Rxd8'])).toBe(7); // Kg8에서 교환 끝
+    expect(settledLength(['a', 'b', 'c', 'Bxf7+', 'Kxf7', 'Ng5+', 'Kxg5', 'Qxd8+', 'Rxd8', 'Nxe6'])).toBe(8); // 계속 잡기여도 최대 8
+  });
+  it('정확히 그 수순만큼의 물질 변화', () => {
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+    expect(lineDelta(fen, ['f3e5'])).toBe(1); // 폰 잡음
+    expect(lineDelta(fen, ['f3e5', 'c6e5'])).toBe(-2); // 나이트 되잡힘
+  });
+  it('물질 손해를 말로', () => {
+    expect(materialKo(1)).toBe('폰 1개');
+    expect(materialKo(3)).toMatch(/나이트·비숍/);
+    expect(materialKo(5)).toMatch(/룩/);
+    expect(materialKo(10)).toMatch(/퀸/);
   });
 });
 

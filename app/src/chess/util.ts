@@ -224,3 +224,18 @@ export function hangingPiece(fen: string, color: Color): { square: Square; piece
   }
   return found ? { square: found.square, piece: found.piece, san: found.san } : null;
 }
+
+/** fen에서 UCI 수열을 정확히 그만큼 두었을 때의 물질 변화(백 기준) */
+export function lineDelta(fen: string, ucis: string[]): number {
+  const c = new Chess(fen);
+  const start = materialBalance(c);
+  for (const u of ucis) if (!tryMove(c, u)) break;
+  return materialBalance(c) - start;
+}
+
+/** 보여줄 수순 길이: 기본 4수, 잡기·체크로 끝나면 교환이 끝날 때까지 최대 8수 */
+export function settledLength(sans: string[], base = 4, max = 8): number {
+  let L = Math.min(base, sans.length);
+  while (L < Math.min(max, sans.length) && /[x+]/.test(sans[L - 1])) L++;
+  return L;
+}

@@ -4,7 +4,7 @@ import { moveLabel, sideName } from '../../chess/util';
 import { ClsIcon } from '../../ui/widgets';
 import Avatar, { COACH_AVATAR } from '../../ui/Avatar';
 import { IconArrow, IconClose, IconLine, IconNext, IconPause, IconPlay, IconPlayFill, IconPrev, IconRetry } from '../../ui/icons';
-import type { Mode } from './ReviewGame';
+import type { LineSrc, Mode } from './ReviewGame';
 
 const pct = (w: number) => `${Math.round(w * 100)}%`;
 
@@ -34,9 +34,10 @@ export default function MovesPanel(p: {
   review: GameReview;
   ply: number;
   mode: Mode;
-  lineSans: string[] | null;
+  line: { src: LineSrc; sans: string[] } | null;
+  hasReply: boolean;
   setMode: (m: Mode) => void;
-  setLine: (idx: number) => void;
+  setLine: (idx: number, src?: LineSrc, auto?: boolean) => void;
   go: (ply: number) => void;
   nextBad?: number;
   nextKey?: number;
@@ -101,23 +102,23 @@ export default function MovesPanel(p: {
             </div>
           </div>
         )}
-        {m && mode.kind === 'normal' && m.bestSan && m.bestUci !== m.uci && !['book', 'brilliant', 'great'].includes(m.cls) && (
+        {m && mode.kind === 'normal' && BAD_CLS.includes(m.cls) && p.hasReply && (
           <p className="muted tiny legend">
-            <i className="legend-arrow" /> 초록 화살표가 최선 수예요 ({sideName(m.color)} 기준 승률)
+            <i className="legend-arrow red" /> 빨간 화살표는 상대가 다음에 둘 수예요
           </p>
         )}
 
-        {mode.kind === 'line' && p.lineSans ? (
-          <div className="cc-line">
+        {mode.kind === 'line' && p.line ? (
+          <div className={'cc-line ' + p.line.src}>
             <div className="row between">
-              <b className="small">엔진 최선 진행</b>
+              <b className="small">{p.line.src === 'reply' ? `${m ? m.san + ' 뒤 ' : ''}이대로 두면` : '엔진 최선 진행'}</b>
               <button className="btn ghost sm" onClick={() => p.setMode({ kind: 'normal' })}>
                 <IconClose size={16} /> 닫기
               </button>
             </div>
             <div className="line-moves">
-              {p.lineSans.map((s, i) => (
-                <button key={i} className={'mv' + (mode.idx === i + 1 ? ' cur' : '')} onClick={() => p.setLine(i + 1)}>
+              {p.line.sans.map((s, i) => (
+                <button key={i} className={'mv' + (mode.idx === i + 1 ? ' cur' : '') + (i + 1 > mode.idx ? ' ahead' : '')} onClick={() => p.setLine(i + 1)}>
                   {s}
                 </button>
               ))}
@@ -125,6 +126,13 @@ export default function MovesPanel(p: {
             <div className="row">
               <button className="btn sm" aria-label="진행 이전" onClick={() => p.setLine(mode.idx - 1)}>
                 <IconPrev size={18} />
+              </button>
+              <button
+                className={'btn sm' + (mode.auto ? ' accent' : '')}
+                aria-label={mode.auto ? '멈춤' : '자동 재생'}
+                onClick={() => p.setLine(mode.idx >= p.line!.sans.length ? 0 : mode.idx, p.line!.src, !mode.auto)}
+              >
+                {mode.auto ? <IconPause size={18} /> : <IconPlayFill size={18} />}
               </button>
               <button className="btn sm" aria-label="진행 다음" onClick={() => p.setLine(mode.idx + 1)}>
                 <IconNext size={18} />
@@ -141,7 +149,7 @@ export default function MovesPanel(p: {
                       <IconRetry size={16} /> 다시 시도
                     </button>
                   )}
-                  <button className="btn sm" onClick={() => p.setLine(1)}>
+                  <button className="btn sm" onClick={() => p.setLine(0, 'best', true)}>
                     정답 보기
                   </button>
                   <button className="btn sm" onClick={() => p.setMode({ kind: 'normal' })}>
@@ -150,14 +158,19 @@ export default function MovesPanel(p: {
                 </>
               ) : (
                 <>
+                  {BAD_CLS.includes(m.cls) && p.hasReply && (
+                    <button className="btn sm danger-soft" onClick={() => p.setLine(0, 'reply', true)}>
+                      <IconPlayFill size={16} /> 어떻게 되는지 보기
+                    </button>
+                  )}
+                  {m.bestLine.length > 0 && m.bestUci !== m.uci && (
+                    <button className="btn sm" onClick={() => p.setLine(0, 'best', true)}>
+                      <IconLine size={16} /> 최선 진행 보기
+                    </button>
+                  )}
                   {BAD_CLS.includes(m.cls) && m.bestUci && (
                     <button className="btn sm" onClick={() => p.setMode({ kind: 'retry' })}>
                       <IconRetry size={16} /> 다시 두기
-                    </button>
-                  )}
-                  {m.bestLine.length > 0 && (
-                    <button className="btn sm" onClick={() => p.setLine(1)}>
-                      <IconLine size={16} /> 최선 진행 보기
                     </button>
                   )}
                   <button className="btn sm" onClick={() => p.onPlayFrom(m)}>

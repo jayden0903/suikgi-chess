@@ -6,6 +6,8 @@ import type { AnalysisResult, EngineLine, Score } from '../engine/stockfish';
 import {
   VALUE,
   decisiveCapture,
+  lineDelta,
+  settledLength,
   forkTargets,
   hangingPiece,
   minorMajorCount,
@@ -20,7 +22,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 6;
+export const REVIEW_VERSION = 7;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -223,6 +225,12 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const played = pvMaterial(m.before, [uci, ...(after.lines[0]?.pv ?? [])], 6);
     const bestPm = bestLine ? pvMaterial(m.before, bestLine.pv, 6) : { delta: 0, captures: [] };
     const dp = mover === 'w' ? played.delta : -played.delta;
+    // "이대로 두면" 수순: 보여주는 길이와 물질 계산 범위를 일치시킴
+    const replySans = after.lines[0] ? pvToSan(m.after, after.lines[0].pv, 8) : [];
+    const L = settledLength(replySans);
+    const shown = lineDelta(m.before, [uci, ...(after.lines[0]?.pv ?? []).slice(0, L)]);
+    extra.lineLen = L;
+    extra.lineLoss = -(mover === 'w' ? shown : -shown); // 양수=손해, 음수=이득
     const db = mover === 'w' ? bestPm.delta : -bestPm.delta;
     if (dp - db <= -2 && dp <= -2 && !allowedMate) {
       const hp = hangingPiece(m.after, mover);
