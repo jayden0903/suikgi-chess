@@ -1,7 +1,7 @@
 // 게임 리뷰 파이프라인
 //  1) analyzePositions — 엔진으로 모든 포지션 평가(유일하게 엔진에 의존)
 //  2) buildReview      — 순수 함수: 수 분류 → 원인 태그 → 코치 설명 → 요약/배울 점
-import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js';
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 import type { AnalysisResult, EngineLine, Score } from '../engine/stockfish';
 import {
   VALUE,
@@ -26,7 +26,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 12;
+export const REVIEW_VERSION = 13;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -299,6 +299,28 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
             const ms = replySans[0] ?? '';
             const ko = extra.allowedMateIn === 1 ? `${ms} 메이트` : `${extra.allowedMateIn}수 메이트`;
             extra.bestWhy = { ...extra.bestWhy, text: `상대의 ${josa(ko, '을를')} 막아요${extra.bestWhy.text && !/더 좋은 자리|전개/.test(extra.bestWhy.text) ? `, ${extra.bestWhy.text}` : ''}` };
+          }
+        }
+      } else if (extra.bestWhy && /더 좋은 자리|전개해요|중앙을 차지|더 활발/.test(extra.bestWhy.text) && extra.replyWhy && mateMove) {
+        // 최선 수 설명이 막연하면: 둔 수 뒤 상대의 날카로운 수(잡기·위협)를 최선 수가 미리 막는지 확인
+        // 위협만(잡기·노림·포크·체크 걸기·메이트·승격). 체크를 피하는 응수는 위협이 아님
+        const sharp = /잡아|노려|포크|체크를 걸|메이트로|승격/.test(extra.replyWhy.text) && !/되잡아요|체크를 피해|체크한/.test(extra.replyWhy.text);
+        if (sharp) {
+          const c2 = new Chess(m.before);
+          if (tryMove(c2, bestLine.pv[0])) {
+            const opp = mover === 'w' ? 'b' : 'w';
+            const blocked = !c2.moves({ verbose: true }).some((mv) => mv.lan.slice(0, 4) === mateMove.slice(0, 4));
+            // 잡기 위협: 최선 수 뒤 그 칸의 내 기물이 비켰거나, 지키는 기물이 늘었으면 막은 것
+            const to = mateMove.slice(2, 4) as Square;
+            const target = new Chess(m.after).get(to);
+            let defended = false;
+            if (!blocked && target && target.color === mover) {
+              const moved = c2.get(to)?.color !== mover;
+              const defBefore = new Chess(m.after).attackers(to, mover).length;
+              const defAfter = c2.attackers(to, mover).length;
+              defended = moved || (defAfter > defBefore && c2.attackers(to, opp).length <= defAfter);
+            }
+            if (blocked || defended) extra.bestWhy = { ...extra.bestWhy, text: `상대의 ${josa(replySans[0] ?? '', '을를')} 미리 막아요` };
           }
         }
       }
