@@ -64,6 +64,24 @@ describe('물질·전술 유틸', () => {
     // 백 나이트 c7이 흑 킹 e8과 룩 a8을 동시에 공격
     const c = new Chess('r3k3/2N5/8/8/8/8/8/4K3 b - - 0 1');
     expect(forkTargets(c, 'c7').map((t) => t.piece).sort()).toEqual(['k', 'r']);
+    // 퀸이 지켜지지 않은 룩 두 개를 동시에 공격하면 포크
+    const q2 = new Chess('r7/8/8/8/8/8/6r1/k2QK3 w - - 0 1');
+    q2.move('Qd5');
+    expect(forkTargets(q2, 'd5').map((t) => t.piece)).toEqual(['r', 'r']);
+    // 서로 지키는 두 룩은 퀸의 포크 표적이 아님
+    const q3 = new Chess('r5r1/8/8/8/8/8/8/k2QK3 w - - 0 1');
+    q3.move('Qd5');
+    expect(forkTargets(q3, 'd5').length).toBe(0);
+    // 체크를 거는 포크는 나이트가 잡힐 수 있어도 포크
+    const n = new Chess('r3k3/8/3p4/8/8/8/8/4K3 w - - 0 1');
+    n.put({ type: 'n', color: 'w' }, 'c7');
+    expect(forkTargets(n, 'c7').length).toBe(2);
+    // 체크가 아니고 포크한 나이트가 폰에 그냥 잡히면 포크가 아님
+    const n2 = new Chess('k1r1r3/4p3/8/8/8/8/8/6K1 w - - 0 1');
+    n2.put({ type: 'n', color: 'w' }, 'd6');
+    expect(forkTargets(n2, 'd6').length).toBe(0); // c8·e8 룩을 노리지만 e7 폰에 그냥 잡힘
+    n2.remove('e7');
+    expect(forkTargets(n2, 'd6').map((t) => t.square).sort()).toEqual(['c8', 'e8']);
   });
   it('PV → SAN, 번호 붙은 라인', () => {
     const fen = new Chess().fen();

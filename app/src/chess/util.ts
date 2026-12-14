@@ -150,15 +150,31 @@ export function pvMaterial(fen: string, pv: string[], plies = 6): PvMaterialResu
 export function forkTargets(chess: Chess, square: Square): { square: Square; piece: PieceSymbol }[] {
   const me = chess.get(square);
   if (!me) return [];
+  const opp: Color = me.color === 'w' ? 'b' : 'w';
   const out: { square: Square; piece: PieceSymbol }[] = [];
+  let check = false;
   for (const row of chess.board()) {
     for (const p of row) {
       if (!p || p.color === me.color) continue;
-      if (p.type !== 'k' && VALUE[p.type] < 3) continue;
-      // 자기보다 싼 기물이 비싼 기물을 공격할 때만 의미 있는 포크(킹은 항상)
-      if (p.type !== 'k' && VALUE[p.type] <= VALUE[me.type] && me.type !== 'n') continue;
-      const atk = chess.attackers(p.square, me.color);
-      if (atk.includes(square)) out.push({ square: p.square, piece: p.type });
+      if (!chess.attackers(p.square, me.color).includes(square)) continue;
+      if (p.type === 'k') {
+        check = true;
+        out.push({ square: p.square, piece: p.type });
+        continue;
+      }
+      if (VALUE[p.type] < 3) continue;
+      // 의미 있는 표적: 공격하는 기물보다 비싸거나(나이트는 같은 값도), 지켜지지 않은 기물
+      const defended = chess.attackers(p.square, opp).length > 0;
+      if (VALUE[p.type] > VALUE[me.type] || (me.type === 'n' && VALUE[p.type] >= 3) || !defended) out.push({ square: p.square, piece: p.type });
+    }
+  }
+  // 포크한 기물을 상대가 그냥 이득 보며 잡을 수 있으면(체크가 아닐 때) 포크가 아님
+  if (!check && out.length >= 2) {
+    const atk = chess.attackers(square, opp);
+    if (atk.length) {
+      const cheapest = Math.min(...atk.map((a) => VALUE[chess.get(a)!.type] || 100));
+      const defended = chess.attackers(square, me.color).length > 0;
+      if (!defended || cheapest < VALUE[me.type]) return [];
     }
   }
   return out;
