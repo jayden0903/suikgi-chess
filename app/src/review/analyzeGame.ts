@@ -307,7 +307,8 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const bigLoss = (() => {
       if (dp - db > -1 || dp > -2) return false;
       const c = decisiveCapture(played, mover, 'lose', 4);
-      return !!c && VALUE[c.piece] >= 5 && !bestPm.captures.some((x) => x.by !== mover && x.piece === c.piece && x.ply <= 4);
+      // 맞교환(바로 되잡음)은 제외: 결과적으로 그 기물 값에 가까운 손해가 남아야 함
+      return !!c && VALUE[c.piece] >= 5 && dp <= -(VALUE[c.piece] - 2) && !bestPm.captures.some((x) => x.by !== mover && x.piece === c.piece && x.ply <= 4);
     })();
     if (((dp - db <= -2 && dp <= -2) || bigLoss) && !allowedMate) {
       const hp = hangingPiece(m.after, mover);

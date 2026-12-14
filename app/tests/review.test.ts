@@ -260,6 +260,14 @@ describe('조용한 수의 구체적 목적', () => {
     const d = describeMove('r2qkbnr/ppp1pppp/2n5/3p1b2/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3', ['h2h3'], 0);
     expect(d.text).toContain('g4');
   });
+  it('핀에 걸린 폰은 그 칸을 막는다고 하지 않음', () => {
+    const d = describeMove('r4rk1/pp1qbpp1/2p4p/4R3/8/1PP3Q1/2P2PPP/R1B3K1 b - - 0 1', ['g7g6'], 0);
+    expect(d.text).not.toContain('f5 칸으로');
+  });
+  it('핀에 걸린 퀸의 활동 범위를 부풀리지 않음', () => {
+    const d = describeMove('r1b2k1r/ppp3p1/3p1qBp/2bP4/8/5Q2/PP3PPP/R1B1R1K1 b - - 0 1', ['f6f5'], 0);
+    expect(d.text).not.toMatch(/칸 → \d+칸/);
+  });
   it('전초기지 나이트', () => {
     // 백 나이트 c3→d5: e4 폰이 지키고, 흑 c·e 폰이 없음
     const d = describeMove('r4rk1/pp3ppp/3p4/8/4P3/2N5/PPP2PPP/R4RK1 w - - 0 15', ['c3d5'], 0);

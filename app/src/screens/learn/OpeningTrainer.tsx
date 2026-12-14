@@ -80,7 +80,7 @@ export default function OpeningTrainer({ op, progress, onExit, onSaved }: { op: 
   async function finish(m: number) {
     const my = token.current;
     const s = await recordOpeningRun(op.id, m);
-    if (my !== token.current) return; // 저장 중에 다시 시작했으면 새 판에 결과를 띄우지 않음
+    if (my !== token.current) return onSaved(); // 저장 중에 다시 시작했으면 새 판에 결과를 띄우지 않음(숙련도 표시는 갱신)
     setDone({ mistakes: m, mastery: s.openings[op.id].mastery });
     play(m === 0 ? 'end' : 'good');
     onSaved();

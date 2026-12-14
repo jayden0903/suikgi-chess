@@ -231,7 +231,7 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
     return heavy <= 4 ? '킹을 중앙 쪽으로 활발하게 써요' : '킹을 미리 안전한 칸으로 옮겨요';
   }
   // 전초기지: 상대 진영에서 내 폰이 지키고, 상대 폰이 다시는 쫓아낼 수 없는 칸
-  if ((m.piece === 'n' || m.piece === 'b') && outpost(c, m.to as Square, me)) return `${josa(piece, '을를')} 상대 폰이 쫓아낼 수 없는 ${m.to} 칸에 자리 잡아요`;
+  if ((m.piece === 'n' || m.piece === 'b') && outpost(c, m.to as Square, me)) return `${josa(piece, '을를')} 상대 폰이 쫓아낼 수 없는 ${m.to} 칸에 세워요`;
   // 룩·퀸 겹치기
   if ((m.piece === 'r' || m.piece === 'q') && m.from[0] !== m.to[0]) {
     for (let r = 1; r <= 8; r++) {
@@ -247,10 +247,13 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
     const fl = flipTurn(fen);
     if (fl) {
       const theirs = new Chess(fl).moves({ verbose: true }).filter((x) => x.piece !== 'p' && x.piece !== 'k' && !x.captured);
-      const covered = c.attackers.bind(c);
       const blocked = theirs.find((x) => {
-        const pawnAtk = covered(x.to as Square, me).some((a) => a === m.to);
-        return pawnAtk && !new Chess(fen).attackers(x.to as Square, me).some((a) => before.get(a)?.type === 'p');
+        if (!c.attackers(x.to as Square, me).some((a) => a === m.to)) return false;
+        if (before.attackers(x.to as Square, me).some((a) => before.get(a)?.type === 'p')) return false;
+        // 상대가 실제로 그 칸에 왔을 때 이 폰으로 정말 잡을 수 있어야 함(핀 등)
+        const t = new Chess(c.fen());
+        if (!tryMove(t, x.from + x.to)) return false;
+        return t.moves({ verbose: true }).some((y) => y.from === m.to && y.to === x.to);
       });
       if (blocked) return `상대 ${josa(PIECE_KO[blocked.piece], '이가')} ${blocked.to} 칸으로 오지 못하게 미리 막아요`;
     }
@@ -258,20 +261,11 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
   }
   // 활동 범위: 기물이 움직일 수 있는 칸이 크게 늘어남
   if (m.piece !== 'p') {
-    const reach = (b: Chess, sq: Square) => {
-      let n = 0;
-      for (const f of 'abcdefgh')
-        for (let r = 1; r <= 8; r++) {
-          const t = (f + r) as Square;
-          const occ = b.get(t);
-          if (occ && occ.color === me) continue;
-          if (b.attackers(t, me).includes(sq)) n++;
-        }
-      return n;
-    };
-    const a = reach(before, m.from as Square),
-      b = reach(c, m.to as Square);
-    if (b - a >= 3) return `${josa(piece, '이가')} 움직일 수 있는 칸을 늘려요 (${a}칸 → ${b}칸)`;
+    // 실제로 둘 수 있는 수의 개수(핀·체크 반영). 둔 뒤에는 차례를 바꿔서 셈
+    const fl = flipTurn(c.fen());
+    const a = before.moves({ square: m.from as Square }).length,
+      b = fl ? new Chess(fl).moves({ square: m.to as Square }).length : -1;
+    if (b >= 0 && b - a >= 3) return `${josa(piece, '이가')} 움직일 수 있는 칸을 늘려요 (${a}칸 → ${b}칸)`;
   }
   return `${josa(piece, '을를')} 더 좋은 자리로 옮겨요`;
 }
