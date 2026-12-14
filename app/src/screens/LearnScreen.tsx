@@ -7,6 +7,8 @@ import LessonPlayer from './learn/LessonPlayer';
 import OpeningTrainer from './learn/OpeningTrainer';
 import { IconCheck, IconNext } from '../ui/icons';
 
+const FIRST = ['e4', 'd4', 'c4'];
+
 type View = { kind: 'list' } | { kind: 'lesson'; id: string } | { kind: 'opening'; id: string };
 
 export default function LearnScreen() {
@@ -93,7 +95,10 @@ export default function LearnScreen() {
             <section key={side} className="learn-sec">
               <h3>{side === 'w' ? '백으로 두는 오프닝' : '흑으로 두는 수비'}</h3>
               <div className="learn-grid">
-                {STUDY_OPENINGS.filter((o) => o.side === side).map((o) => {
+                {STUDY_OPENINGS.filter((o) => o.side === side)
+                  // 첫 수로 묶음: 1.e4 → 1.d4 → 1.c4
+                  .sort((a, b) => FIRST.indexOf(a.line.split(' ')[0]) - FIRST.indexOf(b.line.split(' ')[0]))
+                  .map((o) => {
                   const p = state.openings[o.id];
                   const m = p?.mastery ?? 0;
                   return (
