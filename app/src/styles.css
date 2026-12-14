@@ -404,6 +404,8 @@ textarea.input {
   margin-bottom: 10px;
 }
 .page {
+  min-width: 0; /* 안쪽 콘텐츠 때문에 화면보다 넓어지지 않게 */
+  width: 100%;
   max-width: 1040px;
   margin: 0 auto;
   display: flex;
@@ -2231,4 +2233,34 @@ a.btn {
 }
 .an-why {
   margin: 4px 0 0;
+}
+
+/* ---------- 기록: 학습 현황 ---------- */
+.train-card {
+  margin-bottom: 14px;
+}
+.train-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.train-item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--panel2);
+  color: inherit;
+}
+.train-item b {
+  font-size: 22px;
+}
+@media (max-width: 860px) {
+  .train-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

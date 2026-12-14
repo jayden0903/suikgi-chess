@@ -6,13 +6,21 @@ import { TAG_INFO } from '../review/types';
 import ImportPanel from '../ui/ImportPanel';
 import { computeStats, PHASE_KO, type PhaseKey } from '../stats/computeStats';
 import { IconImport } from '../ui/icons';
+import { getTactics, type TacticsState } from '../store/tactics';
+import { getLearn, type LearnState } from '../store/learn';
+import { LESSONS } from '../learn/lessons';
+import { STUDY_OPENINGS } from '../learn/openings';
 
 export default function HistoryScreen() {
   const nav = useNav();
   const [games, setGames] = useState<GameRecord[] | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [tac, setTac] = useState<TacticsState | null>(null);
+  const [learn, setLearn] = useState<LearnState | null>(null);
   useEffect(() => {
     void listGames().then(setGames);
+    void getTactics().then(setTac);
+    void getLearn().then(setLearn);
   }, []);
   const s = useMemo(() => (games ? computeStats(games) : null), [games]);
   if (!games || !s) return <div className="page muted">불러오는 중…</div>;
@@ -29,6 +37,8 @@ export default function HistoryScreen() {
         </button>
       </div>
       {showImport && <ImportPanel />}
+
+      <TrainingCard tac={tac} learn={learn} />
 
       {s.reviewed === 0 ? (
         <div className="card empty">
@@ -171,5 +181,43 @@ function Sparkline({ values }: { values: number[] }) {
       <path d={d + ` L${W},${H} L0,${H} Z`} fill="var(--accent-soft)" />
       <path d={d} fill="none" stroke="var(--accent)" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+/** 퍼즐·러시·강의·오프닝 진행 현황 */
+function TrainingCard({ tac, learn }: { tac: TacticsState | null; learn: LearnState | null }) {
+  const nav = useNav();
+  const rushBest = Number(localStorage.getItem('suikgi:rush-best') ?? 0) || 0;
+  const lessonsDone = learn ? LESSONS.filter((l) => learn.lessons[l.id]?.done).length : 0;
+  const mastery = learn ? STUDY_OPENINGS.map((o) => learn.openings[o.id]?.mastery ?? 0) : [];
+  const avgMastery = mastery.length ? Math.round(mastery.reduce((a, b) => a + b, 0) / mastery.length) : 0;
+  return (
+    <div className="card train-card">
+      <h3>학습 현황</h3>
+      <div className="train-grid">
+        <button className="train-item" onClick={() => nav.go('puzzles')}>
+          <span className="stat-label">퍼즐 레이팅</span>
+          <b className="num">{tac?.games ? tac.rating : '–'}</b>
+          <span className="tiny muted">{tac?.games ? `${tac.solved}/${tac.games} 정답` : '아직 안 풀었어요'}</span>
+        </button>
+        <button className="train-item" onClick={() => nav.go('puzzles')}>
+          <span className="stat-label">퍼즐 러시 최고</span>
+          <b className="num">{rushBest || '–'}</b>
+          <span className="tiny muted">3분 기록</span>
+        </button>
+        <button className="train-item" onClick={() => nav.go('learn')}>
+          <span className="stat-label">강의</span>
+          <b className="num">
+            {lessonsDone}/{LESSONS.length}
+          </b>
+          <span className="tiny muted">완료</span>
+        </button>
+        <button className="train-item" onClick={() => nav.go('learn')}>
+          <span className="stat-label">오프닝 숙련도</span>
+          <b className="num">{avgMastery}%</b>
+          <span className="tiny muted">{STUDY_OPENINGS.length}개 평균</span>
+        </button>
+      </div>
+    </div>
   );
 }
