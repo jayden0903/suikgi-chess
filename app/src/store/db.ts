@@ -56,7 +56,9 @@ export interface Puzzle {
 const INDEX = 'games:index';
 const PUZZLES = 'puzzles';
 const reviewKey = (id: string) => 'review:' + id;
-const posKey = (id: string, depth: number) => `pos:${id}:${depth}`;
+// v2: 큰 실수 후보를 깊게 재확인한 결과(재확인 전 캐시는 다시 분석)
+const posKey = (id: string, depth: number) => `pos:${id}:${depth}:v2`;
+const legacyPosKey = (id: string, depth: number) => `pos:${id}:${depth}`;
 const POS_DEPTHS = [10, 14, 18];
 
 /** 엔진 분석 결과(국면별) 캐시: 설명 로직만 바뀌면 다시 분석하지 않고 바로 다시 만듦 */
@@ -65,9 +67,13 @@ export async function getPositions<T>(id: string, depth: number): Promise<T[] | 
 }
 export async function savePositions<T>(id: string, depth: number, pos: T[]): Promise<void> {
   await set(posKey(id, depth), pos);
+  await del(legacyPosKey(id, depth)).catch(() => {});
 }
 async function delPositions(id: string) {
-  for (const d of POS_DEPTHS) await del(posKey(id, d));
+  for (const d of POS_DEPTHS) {
+    await del(posKey(id, d));
+    await del(legacyPosKey(id, d));
+  }
 }
 
 export async function listGames(): Promise<GameRecord[]> {
