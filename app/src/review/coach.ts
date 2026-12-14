@@ -167,7 +167,12 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
     // 조용한 수라 목적을 한마디로 말하기 어려우면 엔진이 보는 진행을 보여 줌
     if (why && /더 좋은 자리로/.test(why) && m.bestLine.length >= 3)
       out.push(`최선은 ${best}: ${why}. 예상 진행: ${formatLine(m.fenBefore, m.bestLine.slice(0, 4))}${m.winBefore >= 0.3 ? ` (승률 ${pct(m.winBefore)} 그대로)` : ''}.`);
-    else if (why) out.push(`최선은 ${best}: ${why}${gainText(x.bestWhy)}.`);
+    else if (why) {
+      const g = gainText(x.bestWhy);
+      // 이득 양을 괄호로 따로 말하면 '이득을 봐요'는 겹치므로 줄임
+      const w = g ? why.replace(/잡아 (물질 )?이득을 봐요/, '잡아요') : why;
+      out.push(`최선은 ${best}: ${w}${g}.`);
+    }
     else out.push(`${josa(best, '이가')} 더 나은 수였어요.`);
   }
   return out;

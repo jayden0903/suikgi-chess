@@ -26,7 +26,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 22;
+export const REVIEW_VERSION = 23;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -357,7 +357,11 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
           if (!mv || !c2.isCheckmate()) {
             const ms = replySans[0] ?? '';
             const ko = extra.allowedMateIn === 1 ? `${ms} 메이트` : `${extra.allowedMateIn}수 메이트`;
-            extra.bestWhy = { ...extra.bestWhy, text: `상대의 ${josa(ko, '을를')} 막아요${extra.bestWhy.text && !/더 좋은 자리|전개/.test(extra.bestWhy.text) ? `, ${extra.bestWhy.text}` : ''}` };
+            const t0 = extra.bestWhy.text;
+            const keep = t0 && !/더 좋은 자리|전개/.test(t0);
+            // 체크 대응 설명과 이어 붙일 때 '막아요'가 겹치지 않게: '사이를 막아 체크를 피하고, 상대의 …도 막아요'
+            const text = keep && /피해요$/.test(t0) ? `${t0.replace(/피해요$/, '피하고')}, 상대의 ${ko}도 막아요` : `상대의 ${josa(ko, '을를')} 막아요${keep ? `, ${t0}` : ''}`;
+            extra.bestWhy = { ...extra.bestWhy, text };
           }
         }
       } else if (extra.bestWhy && /더 좋은 자리|전개해요|중앙을 차지|더 활발/.test(extra.bestWhy.text) && extra.replyWhy && mateMove) {

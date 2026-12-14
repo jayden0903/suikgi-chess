@@ -205,7 +205,7 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     const r = reviews.hang;
     // 체크를 받는 중의 최선 수는 "체크를 막아요/피해요/잡아요"로 설명
     const be2 = san(r, 'Be2');
-    expect(be2.notes.join(' ')).toMatch(/체크를 (막아요|피해요)|체크한 .+ 잡아요|킹을 안전한 칸으로/);
+    expect(be2.notes.join(' ')).toMatch(/체크를 (막아요|피해요|피하고)|체크한 .+ 잡아요|킹을 안전한 칸으로/);
     // 잡으면서 탈출한 퀸(Qxg2)은 데스페라도가 아님
     expect(san(r, 'Qxg2').notes.join(' ')).not.toMatch(/데스페라도/);
   }, 120_000);
