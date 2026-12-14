@@ -1,13 +1,16 @@
 // 독자 봇 캐릭터 8종과 수 선택 알고리즘
-import { Chess } from 'chess.js';
+import { Chess, type Move } from 'chess.js';
 import { engine, type Score } from './stockfish';
 import { naturalness, pickNatural } from './humanize';
 import type { AvatarSpec } from '../ui/Avatar';
 
 type BotCfg =
-  /** temp: 엔진 점수 민감도(cp), natW: 겉보기 자연스러움 비중, blunder: 수읽기 없이 겉보기로만 고를 확률 */
-  | { kind: 'soft'; depth: number; multipv: number; temp: number; natW: number; blunder: number }
-  | { kind: 'elo'; elo: number; movetime: number }
+  /**
+   * 사람 모델: 보통 수는 엔진 후보(depth·multipv) 중 점수(temp)와 겉보기 자연스러움(natW)으로 고르고,
+   * blunder 확률로 "그럴듯해 보이지만 실제로 손해(≥150cp, maxLoss 이하)인 수"를 둠.
+   * 값은 scripts/calibrate로 사람 대국 데이터에 맞춰 측정한 것.
+   */
+  | { kind: 'soft'; depth: number; multipv: number; temp: number; natW: number; blunder: number; maxLoss: number }
   | { kind: 'max'; movetime: number };
 
 export interface Bot {
@@ -31,7 +34,7 @@ export const BOTS: Bot[] = [
     elo: 400,
     group: '입문',
     desc: '체스를 막 배운 병아리. 기물을 자주 놓쳐요.',
-    cfg: { kind: 'soft', depth: 2, multipv: 10, temp: 300, natW: 0.8, blunder: 0.22 },
+    cfg: { kind: 'soft', depth: 1, multipv: 8, temp: 990, natW: 0.6, blunder: 0.26, maxLoss: 1200 },
     tempo: 1.6,
     talk: {
       start: ['삐약! 나 체스 배웠어!', '말은 어떻게 움직이더라…?'],
@@ -49,7 +52,7 @@ export const BOTS: Bot[] = [
     elo: 700,
     group: '입문',
     desc: '규칙은 다 알아요. 가끔 큰 실수를 합니다.',
-    cfg: { kind: 'soft', depth: 3, multipv: 8, temp: 180, natW: 0.5, blunder: 0.11 },
+    cfg: { kind: 'soft', depth: 2, multipv: 8, temp: 800, natW: 0.5, blunder: 0.265, maxLoss: 1000 },
     tempo: 2,
     talk: {
       start: ['안녕! 천천히 둬도 돼.', '오늘은 캐슬링을 꼭 해볼 거야.'],
@@ -67,7 +70,7 @@ export const BOTS: Bot[] = [
     elo: 1000,
     group: '초급',
     desc: '폰을 모으는 걸 좋아해요. 전술에 약한 편.',
-    cfg: { kind: 'soft', depth: 5, multipv: 6, temp: 100, natW: 0.3, blunder: 0.05 },
+    cfg: { kind: 'soft', depth: 3, multipv: 6, temp: 690, natW: 0.35, blunder: 0.25, maxLoss: 900 },
     tempo: 2.2,
     talk: {
       start: ['도토리 걸고 한 판!', '폰 하나도 소중해.'],
@@ -85,7 +88,7 @@ export const BOTS: Bot[] = [
     elo: 1300,
     group: '중급',
     desc: '함정을 좋아하는 여우. 방심하면 당해요.',
-    cfg: { kind: 'soft', depth: 8, multipv: 5, temp: 50, natW: 0.15, blunder: 0.02 },
+    cfg: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 },
     tempo: 2.6,
     talk: {
       start: ['후후, 함정 조심해.', '네가 어떤 수를 둘지 궁금한걸.'],
@@ -103,7 +106,7 @@ export const BOTS: Bot[] = [
     elo: 1600,
     group: '중급',
     desc: '끈질긴 수비와 날카로운 반격.',
-    cfg: { kind: 'elo', elo: 1600, movetime: 600 },
+    cfg: { kind: 'soft', depth: 7, multipv: 5, temp: 320, natW: 0.15, blunder: 0.18, maxLoss: 600 },
     tempo: 3,
     talk: {
       start: ['사냥 시작이다.', '약점을 보이면 물어뜯는다.'],
@@ -121,7 +124,7 @@ export const BOTS: Bot[] = [
     elo: 1900,
     group: '고급',
     desc: '판 전체를 내려다보는 전략가.',
-    cfg: { kind: 'elo', elo: 1900, movetime: 800 },
+    cfg: { kind: 'soft', depth: 9, multipv: 4, temp: 200, natW: 0.1, blunder: 0.14, maxLoss: 500 },
     tempo: 3.3,
     talk: {
       start: ['높은 곳에서 보면 다 보여.', '좋은 계획을 보여줘.'],
@@ -139,7 +142,7 @@ export const BOTS: Bot[] = [
     elo: 2300,
     group: '마스터',
     desc: '전술과 엔드게임 모두 강한 마스터급.',
-    cfg: { kind: 'elo', elo: 2300, movetime: 1000 },
+    cfg: { kind: 'soft', depth: 12, multipv: 4, temp: 125, natW: 0.05, blunder: 0.125, maxLoss: 400 },
     tempo: 3.6,
     talk: {
       start: ['도전자가 왔군.', '한 수 한 수 신중하게.'],
@@ -201,8 +204,8 @@ export async function chooseBotMove(bot: Bot, fen: string, rnd = Math.random): P
   if (legal.length === 0) throw new Error('no legal moves');
   if (legal.length === 1) return { uci: legal[0].lan, gap: null };
   const cfg = bot.cfg;
-  if (cfg.kind === 'max' || cfg.kind === 'elo') {
-    const r = await engine.analyze(fen, { movetime: cfg.movetime, multipv: 1, limitElo: cfg.kind === 'elo' ? cfg.elo : null, priority: 10, tag: BOT_TAG });
+  if (cfg.kind === 'max') {
+    const r = await engine.analyze(fen, { movetime: cfg.movetime, multipv: 1, limitElo: null, priority: 10, tag: BOT_TAG });
     return { uci: r.bestmove ?? legal[0].lan, gap: null };
   }
   const r = await engine.analyze(fen, {
@@ -220,21 +223,45 @@ export async function chooseBotMove(bot: Bot, fen: string, rnd = Math.random): P
   const gap = sorted.length > 1 ? Math.min(2000, sorted[0] - sorted[1]) : null;
   // 메이트가 보이면 약한 봇도 대부분 둠
   if (best > 90000 && rnd() < 0.7) return { uci: r.lines[vals.indexOf(best)].uci, gap };
-  // 가끔은 수읽기 없이 "그럴듯해 보이는" 수: 지켜진 기물 덥석 잡기, 상대 위협 무시 등
+  // 사람다운 실수: 겉보기엔 자연스럽지만 실제로는 손해인 수(지켜진 기물 덥석 잡기, 위협 무시 등)
   if (rnd() < cfg.blunder) {
-    const m = pickNatural(fen, legal, 0.9, rnd);
-    return { uci: m.lan, gap, impulsive: true };
+    const b = await humanBlunder(fen, legal, wtm, cfg.maxLoss, rnd);
+    if (b) return { uci: b, gap, impulsive: true };
   }
-  // 보통 수: 엔진 후보 중에서, 점수와 겉보기 자연스러움을 함께 고려
+  // 보통 수: 엔진 후보 중에서, 점수와 겉보기 자연스러움을 함께 고려.
+  // 크게 이기고 있으면 사람처럼 마무리에 집중(덜 헤맴) → 기물만 다 바꾸고 비기는 일을 줄임
+  const winning = best >= 400;
+  const temp = winning ? cfg.temp * 0.3 : cfg.temp;
+  const natW = winning ? cfg.natW * 0.5 : cfg.natW;
   const byUci = new Map(legal.map((m) => [m.lan, m]));
   const score = r.lines.map((l, i) => {
     const m = byUci.get(l.uci);
     const nat = m ? naturalness(fen, m) : 0;
-    return (Math.max(vals[i], best - 2000) - best) / cfg.temp + cfg.natW * nat;
+    return (Math.max(vals[i], best - 2000) - best) / temp + natW * nat;
   });
   const top = Math.max(...score);
   const ws = score.map((v) => Math.exp(v - top));
   let x = rnd() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ws.length; i++) if ((x -= ws[i]) <= 0) return { uci: r.lines[i].uci, gap };
   return { uci: r.lines[0].uci, gap };
+}
+
+/** 모든 수를 얕게 평가해, 손해(≥150cp)인 수 중 가장 그럴듯해 보이는 것을 고름. 없으면 null */
+async function humanBlunder(fen: string, legal: Move[], wtm: boolean, maxLoss: number, rnd: () => number): Promise<string | null> {
+  const all = await engine.analyze(fen, { depth: 6, multipv: Math.min(legal.length, 120), limitElo: null, priority: 10, tag: BOT_TAG });
+  if (all.lines.length < 2) return null;
+  const vals = all.lines.map((l) => moverCp(l.score, wtm));
+  const best = Math.max(...vals);
+  const byUci = new Map(legal.map((m) => [m.lan, m]));
+  const nat = new Map(legal.map((m) => [m.lan, naturalness(fen, m)]));
+  const topNat = Math.max(...nat.values());
+  const cands = all.lines
+    .map((l, i) => ({ uci: l.uci, loss: best - vals[i], n: nat.get(l.uci) ?? -99 }))
+    // 너무 엉뚱한 수(겉보기에도 이상한 수)는 제외
+    .filter((c) => byUci.has(c.uci) && c.loss >= 150 && c.loss <= maxLoss && c.n >= topNat - 2.5);
+  if (!cands.length) return null;
+  const ws = cands.map((c) => Math.exp((c.n - topNat) / 0.8));
+  let x = rnd() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ws.length; i++) if ((x -= ws[i]) <= 0) return cands[i].uci;
+  return cands[0].uci;
 }

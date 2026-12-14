@@ -4,6 +4,7 @@ import { CLS_INFO, CLS_ORDER, type GameReview } from '../../review/types';
 import { sideName } from '../../chess/util';
 import { ClsIcon } from '../../ui/widgets';
 import { IconPlayFill } from '../../ui/icons';
+import { estimateRating } from '../../review/winprob';
 
 export function gradeClass(v: number) {
   return v >= 90 ? 'g5' : v >= 80 ? 'g4' : v >= 70 ? 'g3' : v >= 55 ? 'g2' : 'g1';
@@ -39,6 +40,8 @@ export default function Summary(p: {
   const u = review.userColor;
   const player = (c: Color) => {
     const s = c === 'w' ? review.white : review.black;
+    // 저장된 값 대신 현재 보정표로 다시 계산(예전 리뷰도 재분석 없이 새 기준을 따름)
+    const rating = estimateRating(s.accuracy, review.moves.filter((m) => m.color === c).length);
     return (
       <div className="sum-p">
         <span className="nm">
@@ -46,7 +49,7 @@ export default function Summary(p: {
         </span>
         <span className={'sum-acc num ' + c}>{s.accuracy.toFixed(1)}</span>
         <span className="tiny muted">
-          게임 레이팅 <b className="num">{s.rating}</b>
+          게임 레이팅 <b className="num">{rating}</b>
         </span>
       </div>
     );

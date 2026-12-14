@@ -32,21 +32,29 @@ export function gameAccuracy(accs: number[]): number {
   return (mean + harm) / 2;
 }
 
-/** 정확도 → 대략적인 퍼포먼스 레이팅(참고용 추정치) */
+/**
+ * 한 게임 정확도 → chess.com 래피드 레이팅 추정(참고용).
+ * Lichess 래피드·클래식 실제 대국 2,256판(2026-11, 같은 레이팅끼리)을 깊이 12로 분석해
+ * 정확도 구간별 레이팅 중앙값을 구하고, lucb3(2025) 래피드 변환식으로 chess.com 값으로 바꾼 표.
+ * 한 판의 정확도는 실력과 상관이 약해 가운데로 모이는 것이 정상(scripts/calibrate/accuracy_table.py).
+ */
 export function estimateRating(acc: number, moves: number): number {
   const pts: [number, number][] = [
     [30, 250],
-    [45, 400],
-    [55, 650],
-    [65, 900],
-    [72, 1100],
-    [78, 1300],
-    [83, 1550],
-    [87, 1800],
-    [90, 2000],
-    [93, 2250],
-    [96, 2550],
-    [98.5, 2850],
+    [46, 390],
+    [53, 520],
+    [58, 560],
+    [63, 600],
+    [68, 750],
+    [72, 870],
+    [76, 1030],
+    [80, 1180],
+    [83.5, 1290],
+    [86.4, 1470],
+    [89.4, 1570],
+    [92.5, 1660],
+    [95.4, 1720],
+    [99, 1950],
   ];
   let r = pts[0][1];
   if (acc >= pts[pts.length - 1][0]) r = pts[pts.length - 1][1];
@@ -59,9 +67,9 @@ export function estimateRating(acc: number, moves: number): number {
         break;
       }
     }
-  // 짧은 게임은 신뢰도가 낮으므로 평균(1200) 쪽으로 당김
+  // 짧은 게임은 신뢰도가 낮으므로 표본 중앙값(1000) 쪽으로 당김
   const w = Math.min(1, moves / 25);
-  return Math.round((r * w + 1200 * (1 - w)) / 50) * 50;
+  return Math.round((r * w + 1000 * (1 - w)) / 50) * 50;
 }
 
 /** 평가값 표시: +1.25 / -0.40 / M3 / -M2 (백 기준) */
