@@ -11,8 +11,10 @@ import {
   forkTargets,
   hangingPiece,
   minorMajorCount,
+  josa,
   moveLabel,
   moveToUci,
+  tryMove,
   pvMaterial,
   pvToSan,
   uciToMove,
@@ -24,7 +26,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 9;
+export const REVIEW_VERSION = 10;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -188,24 +190,21 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     if (gap >= 0.2 || (gap >= 0.1 && bucket(winBefore) > bucket(wSecond))) cls = 'great';
   }
 
-  // Brilliant: 손실 없는 기물 희생(이미 완승인 상황 제외)
-  if ((cls === 'best' || cls === 'great' || cls === 'excellent') && !book && !m.isPromotion()) {
-    const pm = pvMaterial(m.before, [uci, ...(after.lines[0]?.pv ?? [])], 6);
-    const moverDelta = mover === 'w' ? pm.delta : -pm.delta;
-    const lostPiece = pm.captures.some((cp) => cp.by !== mover && cp.piece !== 'p');
-    // ① 엔진 진행에서 실제로 물질을 내줌, 또는 ② 둔 기물을 잡힐 수 있는 칸에 내놓음(상대가 안 받아도 희생)
-    const taken = moverDelta <= -2 || (moverDelta <= -1 && lostPiece);
-    const hp = hangingPiece(m.after, mover);
-    const offered = !!hp && hp.square === m.to && VALUE[hp.piece] - (m.captured ? VALUE[m.captured] : 0) >= 2;
-    // 어차피 잡힐 기물로 뭐라도 잡아 오는 수(데스페라도)는 희생이 아님
-    // 공격받던 기물이 무언가를 잡은 뒤에도 그 칸에서 잡히는 경우만(잡으며 탈출한 수는 아님)
+  // Brilliant: 스스로 기물을 내주는 최선 수(희생). 이미 공격받던 기물을 못 살린 것·데스페라도·완승 상황은 제외.
+  // 판단: 이 수 뒤 상대가 바로 이득 보며 잡을 수 있는 내 기물이 "새로" 생겼고(둔 기물이든, 지키던 기물을 떠나서든),
+  // 그 기물 값이 이 수로 잡은 것보다 2점 이상 큼.
+  if ((cls === 'best' || cls === 'great') && !book && !m.isPromotion()) {
     const th = threatenedPiece(m.before, mover);
-    const desperado = !!th && th.square === m.from && hangingPiece(m.after, mover)?.square === m.to;
+    const hp = hangingPiece(m.after, mover);
+    const desperado = !!th && th.square === m.from && hp?.square === m.to;
     if (desperado && m.captured) extra.desperado = { piece: m.piece, captured: m.captured };
-    else if ((taken || offered) && winAfter >= 0.5 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
-      cls = 'brilliant';
-      extra.sacPiece = (offered ? hp!.piece : (decisiveCapture(pm, mover, 'lose')?.piece ?? m.piece)) as PieceSymbol;
-      if (m.captured) extra.sacCaptured = m.captured;
+    else if (hp && hp.square !== th?.square) {
+      const net = VALUE[hp.piece] - (m.captured ? VALUE[m.captured] : 0);
+      if (net >= 2 && winAfter >= 0.55 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
+        cls = 'brilliant';
+        extra.sacPiece = hp.piece as PieceSymbol;
+        if (m.captured && hp.square === m.to) extra.sacCaptured = m.captured;
+      }
     }
   }
 
@@ -248,7 +247,11 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
       const line = [uci, ...(after.lines[0]?.pv ?? [])];
       const own = (c: { square: string; ply: number }) => line.some((u, j) => j >= 2 && j % 2 === 0 && j < c.ply && u.slice(2, 4) === c.square);
       const fair = { ...played, captures: played.captures.filter((c) => !own(c)) };
-      const cap = hp ? { ...hp, ply: 1 } : decisiveCapture(fair, mover, 'lose', 4);
+      // 엔진 응수가 같은 칸을 잡으면 그 수로 표기(설명과 수순이 같은 수를 가리키게)
+      const r0 = replySans[0];
+      const r0u = after.lines[0]?.pv[0];
+      const hpSan = hp && r0 && r0u && r0u.slice(2, 4) === hp.square ? r0 : hp?.san;
+      const cap = hp ? { ...hp, san: hpSan!, ply: 1 } : decisiveCapture(fair, mover, 'lose', 4);
       if (cap) {
         tags.push('hanging');
         extra.lostPiece = { piece: cap.piece, san: cap.san, ply: cap.ply };
@@ -275,6 +278,19 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
       const bestSans = pvToSan(m.before, bestLine.pv, 8);
       extra.bestWhy = describeMove(m.before, bestLine.pv, settledLength(bestSans), extra.mateIn);
       extra.bestLen = settledLength(bestSans);
+      // 메이트를 허용한 수라면: 최선 수가 그 메이트를 막는다는 점을 먼저 말함
+      const mateMove = after.lines[0]?.pv[0];
+      if (allowedMate && mateMove && extra.bestWhy) {
+        const c2 = new Chess(m.before);
+        if (tryMove(c2, bestLine.pv[0])) {
+          const mv = tryMove(c2, mateMove);
+          if (!mv || !c2.isCheckmate()) {
+            const ms = replySans[0] ?? '';
+            const ko = extra.allowedMateIn === 1 ? `${ms} 메이트` : `${extra.allowedMateIn}수 메이트`;
+            extra.bestWhy = { ...extra.bestWhy, text: `상대의 ${josa(ko, '을를')} 막아요${extra.bestWhy.text && !/더 좋은 자리|전개/.test(extra.bestWhy.text) ? `, ${extra.bestWhy.text}` : ''}` };
+          }
+        }
+      }
     }
     if (cls === 'miss' && prev) extra.prevSan = moveLabel(prev.fenBefore, prev.san);
     if (loss >= 0.05) tags.push(...principleTags(m, i, phase));

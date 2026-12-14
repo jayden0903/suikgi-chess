@@ -142,7 +142,9 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
     const what = loss >= 1 ? `${materialKo(loss)} 손해예요` : loss <= -1 ? `${materialKo(-loss)} 이득이지만 형세는 나빠져요` : '물질은 같아도 형세가 나빠져요';
     const rw = x.replyWhy?.text ?? '';
     const sharp = /잡아|노려|포크|체크|메이트|승격|피해요|막아요/.test(rw) && !/더 활발한|전개|중앙/.test(rw);
-    const intro = sharp && m.replyLine[0] ? `상대는 ${josa(m.replyLine[0], '으로로')} ${rw}. ` : '';
+    // 바로 위에서 같은 수(무방비 기물을 잡는 수)를 이미 말했으면 생략
+    const said = [x.lostPiece?.san].filter(Boolean).some((sn) => sn!.replace(/[+#]/g, '') === (m.replyLine[0] ?? '').replace(/[+#]/g, ''));
+    const intro = sharp && !said && m.replyLine[0] ? `상대는 ${josa(m.replyLine[0], '으로로')} ${rw}. ` : '';
     out.push(`${intro}이대로 두면: ${formatLine(m.fenAfter, m.replyLine.slice(0, x.lineLen ?? 4))} → ${what}. ${sideName(m.color)} 승률 ${pct(m.winBefore)} → ${pct(m.winAfter)}.`);
   }
   // 어떻게 했어야 하나: 최선 수가 하는 일(놓침·포크·획득 설명에서 이미 말했으면 생략)
@@ -155,7 +157,7 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
 }
 
 function gainText(p?: Purpose): string {
-  if (!p || p.gain < 1) return '';
+  if (!p || p.gain < 1 || p.text.includes('진행 끝에')) return '';
   return ` (진행 끝에 ${materialKo(p.gain)} 이득)`;
 }
 
