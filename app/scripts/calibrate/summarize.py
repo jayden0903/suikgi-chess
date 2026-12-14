@@ -19,11 +19,13 @@ def summarize(path, key):
         v = g[k]
         moves = sum(x['n'] for x in v)
         out[k] = dict(n=len(v), acc_med=st.median(x['acc'] for x in v), acc_mean=st.mean(x['acc'] for x in v),
-                      blunder100=100 * sum(x['blunders'] for x in v) / moves, acpl_med=st.median(x['acpl'] for x in v))
+                      blunder100=100 * sum(x['blunders'] for x in v) / moves, acpl_med=st.median(x['acpl'] for x in v),
+                      big100=100 * sum(1 for x in v for z in x.get('sizes', []) if z >= 500) / moves,
+                      queen100=100 * sum(1 for x in v for z in x.get('sizes', []) if z >= 800) / moves)
     return out
 
 if __name__ == '__main__':
     path, mode = sys.argv[1], sys.argv[2]
     key = (lambda r: int(r['elo'] // 100) * 100) if mode == 'human' else (lambda r: r['bot'])
     for k, v in summarize(path, key).items():
-        print(f"{k!s:>9} n={v['n']:4d} acc_med={v['acc_med']:5.1f} acc_mean={v['acc_mean']:5.1f} blunder/100={v['blunder100']:5.1f} acpl_med={v['acpl_med']:6.1f}")
+        print(f"{k!s:>9} n={v['n']:4d} acc_mean={v['acc_mean']:5.1f} blunder/100={v['blunder100']:5.2f} 500cp+/100={v['big100']:5.2f} 800cp+/100={v['queen100']:5.2f}")

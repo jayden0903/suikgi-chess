@@ -189,7 +189,9 @@ export function useBotGame(active: boolean) {
     let uci: string;
     let delay: number;
     try {
-      const choice = await chooseBotMove(c.bot, fenAt);
+      const hist = g.history({ verbose: true });
+      const fens = hist.length ? [hist[0].before, ...hist.map((m) => m.after)] : [fenAt];
+      const choice = await chooseBotMove(c.bot, fenAt, Math.random, fens);
       uci = choice.uci;
       const last = g.history({ verbose: true }).at(-1);
       // 사람처럼 생각하는 시간: 오프닝·외길·되잡기는 빠르게, 비슷한 후보가 많으면 오래

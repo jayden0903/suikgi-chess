@@ -2127,3 +2127,21 @@ a.btn {
   inset: 0;
   background: rgba(214, 72, 60, 0.5);
 }
+
+/* ---------- 앱 업데이트 알림 ---------- */
+.update-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(10px + env(safe-area-inset-top));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
+  background: #302e2a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+  font-size: 14px;
+}

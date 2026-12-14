@@ -11,18 +11,20 @@ import {
   forkTargets,
   hangingPiece,
   minorMajorCount,
+  moveLabel,
   moveToUci,
   pvMaterial,
   pvToSan,
   uciToMove,
 } from '../chess/util';
 import { estimateRating, gameAccuracy, moveAccuracy, winFor } from './winprob';
+import { describeMove, threatenedPiece } from './purpose';
 import { detectOpening, isBookPosition, openingNameAt } from './openings';
 import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach';
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 8;
+export const REVIEW_VERSION = 9;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -195,9 +197,15 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const taken = moverDelta <= -2 || (moverDelta <= -1 && lostPiece);
     const hp = hangingPiece(m.after, mover);
     const offered = !!hp && hp.square === m.to && VALUE[hp.piece] - (m.captured ? VALUE[m.captured] : 0) >= 2;
-    if ((taken || offered) && winAfter >= 0.5 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
+    // 어차피 잡힐 기물로 뭐라도 잡아 오는 수(데스페라도)는 희생이 아님
+    // 공격받던 기물이 무언가를 잡은 뒤에도 그 칸에서 잡히는 경우만(잡으며 탈출한 수는 아님)
+    const th = threatenedPiece(m.before, mover);
+    const desperado = !!th && th.square === m.from && hangingPiece(m.after, mover)?.square === m.to;
+    if (desperado && m.captured) extra.desperado = { piece: m.piece, captured: m.captured };
+    else if ((taken || offered) && winAfter >= 0.5 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
       cls = 'brilliant';
       extra.sacPiece = (offered ? hp!.piece : (decisiveCapture(pm, mover, 'lose')?.piece ?? m.piece)) as PieceSymbol;
+      if (m.captured) extra.sacCaptured = m.captured;
     }
   }
 
@@ -230,6 +238,8 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const L = settledLength(replySans);
     const shown = lineDelta(m.before, [uci, ...(after.lines[0]?.pv ?? []).slice(0, L)]);
     extra.lineLen = L;
+    // 상대의 첫 응수가 노리는 것(위협·잡기·포크·체크일 때만 말함)
+    if (after.lines[0]?.pv.length) extra.replyWhy = describeMove(m.after, after.lines[0].pv, L - 0, mateFor(evalAfter, mover === 'w' ? 'b' : 'w') ?? undefined);
     extra.lineLoss = -(mover === 'w' ? shown : -shown); // 양수=손해, 음수=이득
     const db = mover === 'w' ? bestPm.delta : -bestPm.delta;
     if (dp - db <= -2 && dp <= -2 && !allowedMate) {
@@ -254,6 +264,19 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
         extra.forkPieces = fork;
       }
     }
+    // 두기 직전 이미 공격받던 내 기물을 그대로 둔 경우
+    const th = threatenedPiece(m.before, mover);
+    if (th && th.square !== m.from) {
+      const still = hangingPiece(m.after, mover);
+      if (still && still.square === th.square) extra.ignoredThreat = { piece: th.piece, square: th.square };
+    }
+    // 최선 수가 하는 일과 그 진행의 물질 결과
+    if (bestLine && bestUci !== uci) {
+      const bestSans = pvToSan(m.before, bestLine.pv, 8);
+      extra.bestWhy = describeMove(m.before, bestLine.pv, settledLength(bestSans), extra.mateIn);
+      extra.bestLen = settledLength(bestSans);
+    }
+    if (cls === 'miss' && prev) extra.prevSan = moveLabel(prev.fenBefore, prev.san);
     if (loss >= 0.05) tags.push(...principleTags(m, i, phase));
     if (!tags.some((t) => t !== 'missedPunish')) tags.push('positional');
   }

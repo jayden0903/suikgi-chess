@@ -7,6 +7,22 @@ import { Chess } from 'chess.js';
 import { StockfishEngine, engine as appEngine, type Score, type WorkerLike } from '../../src/engine/stockfish';
 import { chooseBotMove, getBot } from '../../src/engine/bots';
 import { gameAccuracy, moveAccuracy, winFor } from '../../src/review/winprob';
+import { setMaiaBackend, type MaiaLevel } from '../../src/engine/maiaRunner';
+import { movePolicy, parseMaia, type MaiaNet } from '../../src/engine/maia';
+import { fileURLToPath } from 'node:url';
+
+// Maia: 노드에서는 파일을 직접 읽어 실행
+const nets = new Map<MaiaLevel, MaiaNet>();
+const maiaDir = fileURLToPath(new URL('../../public/maia/', import.meta.url));
+setMaiaBackend(async (level, fens) => {
+  let net = nets.get(level);
+  if (!net) {
+    const b = readFileSync(`${maiaDir}maia-${level}.bin`);
+    net = parseMaia(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    nets.set(level, net);
+  }
+  return movePolicy(net, fens);
+});
 
 const require = createRequire(import.meta.url);
 const node = new StockfishEngine(() => {
@@ -25,9 +41,11 @@ async function play(botId: string, games: number, out: string, cfgJson?: string,
   const label = tag ?? botId;
   for (let g = 0; g < games; g++) {
     const c = new Chess();
+    const fens = [c.fen()];
     while (!c.isGameOver() && c.history().length < 200) {
-      const { uci } = await chooseBotMove(bot, c.fen());
+      const { uci } = await chooseBotMove(bot, c.fen(), Math.random, fens);
       c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: (uci[4] as 'q') || undefined });
+      fens.push(c.fen());
     }
     appendFileSync(out, JSON.stringify({ id: `${label}-${process.pid}-${g}`, bot: label, san: c.history() }) + '\n');
   }
@@ -69,6 +87,7 @@ async function analyze(inp: string, out: string, shard: number, shards: number) 
     const res: Record<string, unknown> = { id: g.id, elo: g.elo, bot: g.bot, plies: g.san.length };
     for (const side of ['w', 'b'] as const) {
       const accs: number[] = [];
+      const sizes: number[] = [];
       let blunders = 0,
         mistakes = 0,
         cpl = 0,
@@ -79,14 +98,19 @@ async function analyze(inp: string, out: string, shard: number, shards: number) 
         const after = winFor(scores[k + 1], side);
         accs.push(moveAccuracy(before, after));
         const d = (before - after) * 100;
-        if (d >= 15) blunders++;
+        if (d >= 15) {
+          blunders++;
+          // 블런더 크기(cp, 둔 쪽 기준 손실). 메이트는 ±2000으로 봄
+          const cv = (x: Score) => (x.mate !== undefined ? Math.sign(x.mate) * 2000 : Math.max(-2000, Math.min(2000, x.cp ?? 0)));
+          sizes.push(Math.round((side === 'w' ? 1 : -1) * (cv(scores[k]) - cv(scores[k + 1]))));
+        }
         else if (d >= 10) mistakes++;
         const cp = (s: Score) => (s.mate !== undefined ? Math.sign(s.mate) * 1000 : Math.max(-1000, Math.min(1000, s.cp ?? 0)));
         const sgn = side === 'w' ? 1 : -1;
         cpl += Math.max(0, sgn * (cp(scores[k]) - cp(scores[k + 1])));
         n++;
       });
-      res[side] = { acc: gameAccuracy(accs), mean: accs.reduce((a, b) => a + b, 0) / Math.max(1, n), blunders, mistakes, acpl: cpl / Math.max(1, n), n };
+      res[side] = { sizes, acc: gameAccuracy(accs), mean: accs.reduce((a, b) => a + b, 0) / Math.max(1, n), blunders, mistakes, acpl: cpl / Math.max(1, n), n };
     }
     appendFileSync(out, JSON.stringify(res) + '\n');
   }
@@ -99,10 +123,12 @@ async function match(a: string, b: string, games: number, out: string) {
   for (let g = 0; g < games; g++) {
     const aWhite = (g + process.pid) % 2 === 0;
     const c = new Chess();
+    const fens = [c.fen()];
     while (!c.isGameOver() && c.history().length < 250) {
       const bot = (c.turn() === 'w') === aWhite ? A : B;
-      const { uci } = await chooseBotMove(bot, c.fen());
+      const { uci } = await chooseBotMove(bot, c.fen(), Math.random, fens);
       c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: (uci[4] as 'q') || undefined });
+      fens.push(c.fen());
     }
     const result = c.isCheckmate() ? (c.turn() === 'w' ? '0-1' : '1-0') : '1/2-1/2';
     appendFileSync(out, JSON.stringify({ a, b, aWhite, result, plies: c.history().length }) + '\n');

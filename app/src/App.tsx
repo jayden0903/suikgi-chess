@@ -10,6 +10,7 @@ import { engine } from './engine/stockfish';
 import { installAudioUnlock } from './chess/sound';
 import { IconAnalysis, IconBook, IconPlay, IconPuzzle, IconReview, IconStats } from './ui/icons';
 import { Toaster } from './ui/toast';
+import { useUpdateReady } from './pwa';
 
 const TABS: { id: Tab; label: string; Icon: ComponentType<{ size?: number }> }[] = [
   { id: 'play', label: '대국', Icon: IconPlay },
@@ -49,10 +50,19 @@ export default function App() {
     [tab, gameId, initialPly, playRequest, analysisRequest, go],
   );
 
+  const upd = useUpdateReady();
   return (
     <NavContext.Provider value={nav}>
       <div className="statusbar-shade" aria-hidden />
       <Toaster />
+      {upd.ready && (
+        <div className="update-bar" role="status">
+          <span>새 버전이 있어요</span>
+          <button className="btn sm primary" onClick={upd.apply}>
+            업데이트
+          </button>
+        </div>
+      )}
       <div className="app">
         <nav className="rail" aria-label="주 메뉴">
           <button className="logo" onClick={() => go('play')} aria-label="수읽기 홈">

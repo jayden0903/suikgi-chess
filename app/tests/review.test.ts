@@ -119,7 +119,7 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     expect(cause.line?.src).toBe('reply');
     expect(nxf7.replyLine.slice(0, cause.line!.len)).toContain('Qxh1+');
     const bestF = nxf7.facts.find((f) => f.k === '최선')!;
-    expect(bestF.text).toMatch(new RegExp('^' + nxf7.bestSan!.replace('+', '\\+') + ' · 승률 \\d+%$'));
+    expect(bestF.text).toMatch(new RegExp('^' + nxf7.bestSan!.replace('+', '\\+') + '( — .+)? · 승률 \\d+%$'));
     // 메이트 허용: 원인에 메이트 수순, 결과 항목은 중복하지 않음
     const be2 = san(reviews.hang, 'Be2');
     expect(be2.facts.find((f) => f.k === '원인')?.text).toBe('1수 메이트 허용');
@@ -183,4 +183,29 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     expect(bad?.cls).toBe('blunder');
     expect(await judgeMove(m.fenBefore, 'a1a8', { analyze })).toBeNull(); // 불법 수
   });
+
+  it('설명 보강: 놓친 기회는 상대 실수·응징 수·이득을 말하고, 방치한 위협·체크 대응·최선 수의 목적을 설명', async () => {
+    const opts = { depth: DEPTH, userColor: 'w' as const, analyze };
+    const miss = await analyzeGame('[Result "*"]\n\n1. e4 e5 2. Nf3 Qh4 3. d3 *', opts);
+    const d3 = miss.moves[4];
+    expect(d3.cls).toBe('miss');
+    expect(d3.notes[0]).toMatch(/2\.\.\. Qh4는 실수였어요\. 응징하는 수는 Nxh4 — .*퀸을 잡아/);
+    expect(d3.notes.join(' ')).not.toMatch(/나이트를 얻을/);
+
+    const threat = await analyzeGame('[Result "*"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 g6 4. Qf3 Nf6 5. Nc3 Nd4 6. d3 Nxf3+ *', opts);
+    const bad = threat.moves.find((m) => m.san === 'd3')!;
+    expect(bad.notes[0]).toMatch(/f3의 퀸이 이미 공격받고 있었는데 피하거나 지키지 않았어요/);
+    expect(bad.notes.some((n) => /^최선은 \S+: 공격받던 퀸을 안전한 칸으로 피해요/.test(n))).toBe(true);
+    expect(bad.facts.some((f) => f.k === '최선' && f.text.includes('공격받던 퀸'))).toBe(true);
+    // 상대의 첫 응수가 노리는 것
+    const nc3 = threat.moves.find((m) => m.san === 'Nc3')!;
+    if (BAD_CLS.includes(nc3.cls)) expect(nc3.notes.join(' ')).toMatch(/상대는 Nd4로 f3 퀸을 노려요/);
+
+    const r = reviews.hang;
+    // 체크를 받는 중의 최선 수는 "체크를 막아요/피해요/잡아요"로 설명
+    const be2 = san(r, 'Be2');
+    expect(be2.notes.join(' ')).toMatch(/체크를 (막아요|피해요)|체크한 .+ 잡아요|킹을 안전한 칸으로/);
+    // 잡으면서 탈출한 퀸(Qxg2)은 데스페라도가 아님
+    expect(san(r, 'Qxg2').notes.join(' ')).not.toMatch(/데스페라도/);
+  }, 120_000);
 });

@@ -12,6 +12,7 @@ import { useNav } from '../nav';
 import { openingNameAt } from '../review/openings';
 import { CLS_INFO, BAD_CLS } from '../review/types';
 import { TIME_CONTROLS, useBotGame, type CoachNote } from '../play/useBotGame';
+import { setBusy } from '../pwa';
 
 export default function PlayScreen({ active }: { active: boolean }) {
   const g = useBotGame(active);
@@ -21,6 +22,10 @@ export default function PlayScreen({ active }: { active: boolean }) {
   useEffect(() => {
     void engine.warmup().catch(() => {});
   }, []);
+  // 대국 중에는 앱 업데이트로 새로고침되지 않게
+  useEffect(() => {
+    setBusy(g.phase === 'playing');
+  }, [g.phase]);
   // 리뷰에서 "이 장면부터 두기"
   useEffect(() => {
     const r = nav.playRequest;

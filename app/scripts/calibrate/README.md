@@ -11,6 +11,16 @@
 5. **chess.com 환산**: lucb3(2025) "Converting Chess.com to Lichess Ratings: A New Data-Driven Method"의 래피드↔래피드 변환식(같은 시간·같은 엔진 깊이로 수 정밀도를 맞춘 방식).
 6. **보정**: 봇마다 강도 배율(temp·blunder)을 세 단계로 측정해(`solve.py`) 목표 레이팅이 되는 값을 보간하고, 다시 봇마다 128판으로 확인합니다. 이웃한 봇끼리의 맞대결(`run.ts match`)로 순서도 확인합니다.
 
+## 봇 모델(2차): Maia
+
+엔진 후보를 흔들어 고르는 1차 모델은 블런더 횟수는 사람과 맞았지만 **블런더 크기**가 달랐습니다(사람은 대부분 폰·작은 손해, 퀸급은 1000급에서도 100수당 약 1번). 그래서 지금은 대부분의 봇이 **Maia**(CSSLab, 사람 대국으로 학습한 lc0 신경망, GPL-3.0)로 수를 고릅니다.
+
+- `scripts/maia/convert.py`: lc0 가중치(.pb.gz) → 배치 정규화를 접어 넣은 float16(`public/maia/*.bin`)
+- `src/engine/maia.ts`: 순수 JS 추론(국면당 노드 약 37ms), 브라우저에서는 웹 워커로 실행
+- `scripts/maia/probe.ts`: 검증. Lichess 900~1400 대국에서 Maia-1100 1순위 수 일치율 52.6%(논문 약 51%)
+- 봇 설정: Maia 단계·온도·top-p, 약한 봇은 작은 손해 위주의 추가 실수, 강한 봇은 엔진 검토(`src/engine/bots.ts`)
+- 측정 지표에 블런더 크기(500cp+, 800cp+) 추가(`summarize.py`)
+
 ## 한계
 
 - 사람 표본은 2200 위로 적어서 독수리·용(1900·2300)은 곡선을 연장한 값이라 오차가 큽니다.

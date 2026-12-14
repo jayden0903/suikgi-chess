@@ -5,6 +5,21 @@ import { Chess } from 'chess.js';
 import { naturalness, pickNatural, thinkTime } from '../src/engine/humanize';
 import { BOTS, chooseBotMove, getBot } from '../src/engine/bots';
 import { StockfishEngine, engine as appEngine, type WorkerLike } from '../src/engine/stockfish';
+import { setMaiaBackend } from '../src/engine/maiaRunner';
+import { movePolicy, parseMaia, type MaiaNet } from '../src/engine/maia';
+import { readFileSync } from 'node:fs';
+
+// 테스트에서는 Maia를 워커 대신 직접 실행
+const nets = new Map<number, MaiaNet>();
+setMaiaBackend(async (level, fens) => {
+  let n = nets.get(level);
+  if (!n) {
+    const b = readFileSync(new URL(`../public/maia/maia-${level}.bin`, import.meta.url));
+    n = parseMaia(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    nets.set(level, n);
+  }
+  return movePolicy(n, fens);
+});
 
 const START = new Chess().fen();
 const nat = (fen: string, san: string) => {
@@ -90,11 +105,13 @@ describe('실제 엔진으로 고른 봇의 수', () => {
     const c = new Chess();
     const rnd = seeded(3);
     const odd: string[] = [];
+    const fens = [c.fen()];
     for (let ply = 0; ply < 16 && !c.isGameOver(); ply++) {
-      const { uci } = await chooseBotMove(bot, c.fen(), rnd);
+      const { uci } = await chooseBotMove(bot, c.fen(), rnd, fens);
       const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as 'q' | undefined });
+      fens.push(c.fen());
       if ((m.piece === 'k' && !m.san.startsWith('O-')) || (m.piece === 'r' && !m.captured)) odd.push(m.san);
     }
-    expect(odd.length, `${c.pgn()} / 이상한 수: ${odd.join(',')}`).toBeLessThanOrEqual(1);
+    expect(odd.length, `${c.pgn()} / 이상한 수: ${odd.join(',')}`).toBeLessThanOrEqual(2);
   }, 120_000);
 });

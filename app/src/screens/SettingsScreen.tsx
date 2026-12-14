@@ -1,3 +1,4 @@
+import { BUILD } from '../pwa';
 import { useRef, useState } from 'react';
 import { BOARD_THEMES, DEPTH_LABEL, updateSettings, useSettings, type BoardTheme, type Depth } from '../store/settings';
 import { clearAll, exportAll, importAll } from '../store/db';
@@ -140,7 +141,10 @@ export default function SettingsScreen() {
         </p>
         <p className="muted tiny" style={{ marginTop: 8 }}>
           엔진 Stockfish 19(GPLv3, stockfish.js lite WASM · 소스 github.com/official-stockfish/Stockfish, github.com/nmrugg/stockfish.js) · 규칙 chess.js(BSD-2) ·
-          기물 그림 Colin M.L. Burnett(GPLv2+/BSD/GFDL) · 서체 Archivo(OFL). chess.com과 관련 없는 독립 앱이에요.
+          기물 그림 Colin M.L. Burnett(GPLv2+/BSD/GFDL) · 봇 신경망 Maia(CSSLab, GPLv3, github.com/CSSLab/maia-chess) · 퍼즐 Lichess 퍼즐 DB(CC0). chess.com과 관련 없는 독립 앱이에요.
+        </p>
+        <p className="muted tiny" style={{ marginTop: 8 }}>
+          버전 {BUILD}
         </p>
       </div>
     </div>

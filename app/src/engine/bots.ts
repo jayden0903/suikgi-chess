@@ -1,7 +1,8 @@
 // 독자 봇 캐릭터 8종과 수 선택 알고리즘
 import { Chess, type Move } from 'chess.js';
 import { engine, type Score } from './stockfish';
-import { naturalness, pickNatural } from './humanize';
+import { naturalness } from './humanize';
+import { maiaPolicy, type MaiaLevel, type MaiaPolicy } from './maiaRunner';
 import type { AvatarSpec } from '../ui/Avatar';
 
 type BotCfg =
@@ -10,8 +11,25 @@ type BotCfg =
    * blunder 확률로 "그럴듯해 보이지만 실제로 손해(≥150cp, maxLoss 이하)인 수"를 둠.
    * 값은 scripts/calibrate로 사람 대국 데이터에 맞춰 측정한 것.
    */
-  | { kind: 'soft'; depth: number; multipv: number; temp: number; natW: number; blunder: number; maxLoss: number }
+  | SoftCfg
+  /**
+   * Maia(사람 대국으로 학습한 신경망)가 "그 레이팅의 사람이 둘 확률"로 수를 고름.
+   * temp: 확률 분포의 온도(1=사람 그대로, 낮을수록 가장 흔한 수), topP: 드문 수 잘라내기,
+   * extra: 더 약한 봇용 추가 실수(크기는 사람처럼 작은 손해 위주), check: 강한 봇용 엔진 검토(큰 실수를 엔진 수로 바꿀 확률)
+   * fallback: 신경망을 못 받았을 때(첫 오프라인 등) 쓸 엔진 모델
+   */
+  | {
+      kind: 'maia';
+      net: MaiaLevel;
+      temp: number;
+      topP: number;
+      extra?: { p: number; maxLoss: number };
+      check?: { depth: number; margin: number; prob: number };
+      fallback: SoftCfg;
+    }
   | { kind: 'max'; movetime: number };
+
+type SoftCfg = { kind: 'soft'; depth: number; multipv: number; temp: number; natW: number; blunder: number; maxLoss: number };
 
 export interface Bot {
   id: string;
@@ -34,7 +52,7 @@ export const BOTS: Bot[] = [
     elo: 400,
     group: '입문',
     desc: '체스를 막 배운 병아리. 기물을 자주 놓쳐요.',
-    cfg: { kind: 'soft', depth: 1, multipv: 8, temp: 990, natW: 0.6, blunder: 0.26, maxLoss: 1200 },
+    cfg: { kind: 'maia', net: 1100, temp: 1.65, topP: 1, extra: { p: 0.13, maxLoss: 900 }, fallback: { kind: 'soft', depth: 1, multipv: 8, temp: 990, natW: 0.6, blunder: 0.26, maxLoss: 1200 } },
     tempo: 1.6,
     talk: {
       start: ['삐약! 나 체스 배웠어!', '말은 어떻게 움직이더라…?'],
@@ -52,7 +70,7 @@ export const BOTS: Bot[] = [
     elo: 700,
     group: '입문',
     desc: '규칙은 다 알아요. 가끔 큰 실수를 합니다.',
-    cfg: { kind: 'soft', depth: 2, multipv: 8, temp: 800, natW: 0.5, blunder: 0.265, maxLoss: 1000 },
+    cfg: { kind: 'maia', net: 1100, temp: 1.3, topP: 0.98, extra: { p: 0.06, maxLoss: 700 }, fallback: { kind: 'soft', depth: 2, multipv: 8, temp: 800, natW: 0.5, blunder: 0.265, maxLoss: 1000 } },
     tempo: 2,
     talk: {
       start: ['안녕! 천천히 둬도 돼.', '오늘은 캐슬링을 꼭 해볼 거야.'],
@@ -70,7 +88,7 @@ export const BOTS: Bot[] = [
     elo: 1000,
     group: '초급',
     desc: '폰을 모으는 걸 좋아해요. 전술에 약한 편.',
-    cfg: { kind: 'soft', depth: 3, multipv: 6, temp: 690, natW: 0.35, blunder: 0.25, maxLoss: 900 },
+    cfg: { kind: 'maia', net: 1100, temp: 1, topP: 0.95, fallback: { kind: 'soft', depth: 3, multipv: 6, temp: 690, natW: 0.35, blunder: 0.25, maxLoss: 900 } },
     tempo: 2.2,
     talk: {
       start: ['도토리 걸고 한 판!', '폰 하나도 소중해.'],
@@ -88,7 +106,7 @@ export const BOTS: Bot[] = [
     elo: 1300,
     group: '중급',
     desc: '함정을 좋아하는 여우. 방심하면 당해요.',
-    cfg: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 },
+    cfg: { kind: 'maia', net: 1300, temp: 0.95, topP: 0.95, fallback: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 } },
     tempo: 2.6,
     talk: {
       start: ['후후, 함정 조심해.', '네가 어떤 수를 둘지 궁금한걸.'],
@@ -106,7 +124,7 @@ export const BOTS: Bot[] = [
     elo: 1600,
     group: '중급',
     desc: '끈질긴 수비와 날카로운 반격.',
-    cfg: { kind: 'soft', depth: 7, multipv: 5, temp: 320, natW: 0.15, blunder: 0.18, maxLoss: 600 },
+    cfg: { kind: 'maia', net: 1900, temp: 0.76, topP: 0.9, fallback: { kind: 'soft', depth: 7, multipv: 5, temp: 320, natW: 0.15, blunder: 0.18, maxLoss: 600 } },
     tempo: 3,
     talk: {
       start: ['사냥 시작이다.', '약점을 보이면 물어뜯는다.'],
@@ -124,7 +142,7 @@ export const BOTS: Bot[] = [
     elo: 1900,
     group: '고급',
     desc: '판 전체를 내려다보는 전략가.',
-    cfg: { kind: 'soft', depth: 9, multipv: 4, temp: 200, natW: 0.1, blunder: 0.14, maxLoss: 500 },
+    cfg: { kind: 'maia', net: 1900, temp: 0.6, topP: 0.85, check: { depth: 6, margin: 400, prob: 0.15 }, fallback: { kind: 'soft', depth: 9, multipv: 4, temp: 200, natW: 0.1, blunder: 0.14, maxLoss: 500 } },
     tempo: 3.3,
     talk: {
       start: ['높은 곳에서 보면 다 보여.', '좋은 계획을 보여줘.'],
@@ -142,7 +160,7 @@ export const BOTS: Bot[] = [
     elo: 2300,
     group: '마스터',
     desc: '전술과 엔드게임 모두 강한 마스터급.',
-    cfg: { kind: 'soft', depth: 12, multipv: 4, temp: 125, natW: 0.05, blunder: 0.125, maxLoss: 400 },
+    cfg: { kind: 'maia', net: 1900, temp: 0.4, topP: 0.8, check: { depth: 9, margin: 220, prob: 0.48 }, fallback: { kind: 'soft', depth: 12, multipv: 4, temp: 125, natW: 0.05, blunder: 0.125, maxLoss: 400 } },
     tempo: 3.6,
     talk: {
       start: ['도전자가 왔군.', '한 수 한 수 신중하게.'],
@@ -197,8 +215,8 @@ export interface BotChoice {
   impulsive?: boolean;
 }
 
-/** 봇의 수 선택 */
-export async function chooseBotMove(bot: Bot, fen: string, rnd = Math.random): Promise<BotChoice> {
+/** 봇의 수 선택. history: 시작부터 현재까지의 FEN(Maia가 직전 수들을 봄). 없으면 현재 국면만 */
+export async function chooseBotMove(bot: Bot, fen: string, rnd = Math.random, history?: string[]): Promise<BotChoice> {
   const chess = new Chess(fen);
   const legal = chess.moves({ verbose: true });
   if (legal.length === 0) throw new Error('no legal moves');
@@ -208,6 +226,62 @@ export async function chooseBotMove(bot: Bot, fen: string, rnd = Math.random): P
     const r = await engine.analyze(fen, { movetime: cfg.movetime, multipv: 1, limitElo: null, priority: 10, tag: BOT_TAG });
     return { uci: r.bestmove ?? legal[0].lan, gap: null };
   }
+  if (cfg.kind === 'maia') {
+    let pol: MaiaPolicy | null = null;
+    try {
+      const fens = history && history[history.length - 1] === fen ? history.slice(-8) : [fen];
+      pol = await maiaPolicy(cfg.net, fens);
+    } catch (e) {
+      console.warn('Maia를 쓸 수 없어 엔진 모델로 둡니다', e);
+    }
+    if (pol) return maiaMove(cfg, fen, legal, pol, rnd);
+    return softMove(cfg.fallback, fen, legal, rnd);
+  }
+  return softMove(cfg, fen, legal, rnd);
+}
+
+/** 확신이 클수록 빨리 두도록 생각 시간에 쓰는 값(엔진의 1·2위 점수 차처럼 씀) */
+function pseudoGap(top: number): number {
+  return top > 0.7 ? 300 : top > 0.45 ? 120 : top < 0.2 ? 10 : 60;
+}
+
+async function maiaMove(cfg: Extract<BotCfg, { kind: 'maia' }>, fen: string, legal: Move[], pol: MaiaPolicy, rnd: () => number): Promise<BotChoice> {
+  const gap = pseudoGap(pol[0].p);
+  const wtm = fen.split(' ')[1] === 'w';
+  // 약한 봇: 가끔 사람다운 실수를 더함(작은 손해 위주)
+  if (cfg.extra && rnd() < cfg.extra.p) {
+    const b = await humanBlunder(fen, legal, wtm, cfg.extra.maxLoss, rnd);
+    if (b) return { uci: b, gap, impulsive: true };
+  }
+  // 온도·top-p 샘플링
+  const ws = pol.map((m) => Math.pow(m.p, 1 / cfg.temp));
+  const sum = ws.reduce((a, b) => a + b, 0);
+  const cand: { uci: string; w: number }[] = [];
+  let acc = 0;
+  for (let i = 0; i < pol.length; i++) {
+    cand.push({ uci: pol[i].uci, w: ws[i] / sum });
+    acc += ws[i] / sum;
+    if (acc >= cfg.topP) break;
+  }
+  let x = rnd() * cand.reduce((a, b) => a + b.w, 0);
+  let uci = cand[0].uci;
+  for (const c of cand) if ((x -= c.w) <= 0) {
+    uci = c.uci;
+    break;
+  }
+  // 강한 봇: 엔진으로 한 번 더 확인해 큰 실수면 (확률적으로) 엔진 수로 바꿈
+  if (cfg.check) {
+    const r = await engine.analyze(fen, { depth: cfg.check.depth, multipv: 5, limitElo: null, priority: 10, tag: BOT_TAG });
+    const vals = r.lines.map((l) => moverCp(l.score, wtm));
+    const best = Math.max(...vals);
+    const i = r.lines.findIndex((l) => l.uci === uci);
+    const loss = i < 0 ? Infinity : best - vals[i];
+    if (loss > cfg.check.margin && rnd() < cfg.check.prob) return { uci: r.lines[vals.indexOf(best)].uci, gap };
+  }
+  return { uci, gap };
+}
+
+async function softMove(cfg: SoftCfg, fen: string, legal: Move[], rnd: () => number): Promise<BotChoice> {
   const r = await engine.analyze(fen, {
     depth: cfg.depth,
     multipv: Math.min(cfg.multipv, legal.length),
@@ -221,15 +295,11 @@ export async function chooseBotMove(bot: Bot, fen: string, rnd = Math.random): P
   const best = Math.max(...vals);
   const sorted = [...vals].sort((a, b) => b - a);
   const gap = sorted.length > 1 ? Math.min(2000, sorted[0] - sorted[1]) : null;
-  // 메이트가 보이면 약한 봇도 대부분 둠
   if (best > 90000 && rnd() < 0.7) return { uci: r.lines[vals.indexOf(best)].uci, gap };
-  // 사람다운 실수: 겉보기엔 자연스럽지만 실제로는 손해인 수(지켜진 기물 덥석 잡기, 위협 무시 등)
   if (rnd() < cfg.blunder) {
     const b = await humanBlunder(fen, legal, wtm, cfg.maxLoss, rnd);
     if (b) return { uci: b, gap, impulsive: true };
   }
-  // 보통 수: 엔진 후보 중에서, 점수와 겉보기 자연스러움을 함께 고려.
-  // 크게 이기고 있으면 사람처럼 마무리에 집중(덜 헤맴) → 기물만 다 바꾸고 비기는 일을 줄임
   const winning = best >= 400;
   const temp = winning ? cfg.temp * 0.3 : cfg.temp;
   const natW = winning ? cfg.natW * 0.5 : cfg.natW;
@@ -260,7 +330,8 @@ async function humanBlunder(fen: string, legal: Move[], wtm: boolean, maxLoss: n
     // 너무 엉뚱한 수(겉보기에도 이상한 수)는 제외
     .filter((c) => byUci.has(c.uci) && c.loss >= 150 && c.loss <= maxLoss && c.n >= topNat - 2.5);
   if (!cands.length) return null;
-  const ws = cands.map((c) => Math.exp((c.n - topNat) / 0.8));
+  // 사람 블런더는 작은 손해가 대부분(퀸급은 드묾) → 손해가 클수록 덜 고름
+  const ws = cands.map((c) => Math.exp((c.n - topNat) / 0.8 - c.loss / 300));
   let x = rnd() * ws.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ws.length; i++) if ((x -= ws[i]) <= 0) return cands[i].uci;
   return cands[0].uci;
