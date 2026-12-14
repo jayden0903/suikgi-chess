@@ -39,9 +39,14 @@ export default function PlayScreen({ active }: { active: boolean }) {
 }
 
 function coachText(n: CoachNote): string {
-  if (BAD_CLS.includes(n.cls)) return `${n.san} · 최선 ${n.bestSan}${n.reply ? ` · 상대 위협 ${n.reply}` : ''}`;
+  if (BAD_CLS.includes(n.cls)) return `${n.san} · 최선 ${n.bestSan}${n.why ? ` — ${n.why}` : ''}`;
   if (n.cls === 'best') return `${n.san}`;
   return `${n.san} · 최선 ${n.bestSan}`;
+}
+/** 상대가 다음에 노리는 것(나쁜 수일 때 둘째 줄) */
+function coachReply(n: CoachNote): string | null {
+  if (!BAD_CLS.includes(n.cls) || !n.reply) return null;
+  return n.replyWhy ? `상대는 ${n.reply}: ${n.replyWhy}` : `상대 위협 ${n.reply}`;
 }
 
 function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
@@ -160,6 +165,7 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
               <ClsIcon cls={g.coach.cls} size={22} />
               <span>
                 <b style={{ color: CLS_INFO[g.coach.cls].color }}>{CLS_INFO[g.coach.cls].ko}</b> {coachText(g.coach)}
+                {coachReply(g.coach) && <small className="coach-sub">{coachReply(g.coach)}</small>}
               </span>
             </div>
           )}

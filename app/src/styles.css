@@ -2151,3 +2151,9 @@ a.btn {
   font-weight: 700;
   font-size: 14px;
 }
+.coach-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12.5px;
+}

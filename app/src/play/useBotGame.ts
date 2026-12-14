@@ -12,6 +12,9 @@ import { tryMove, uciToMove } from '../chess/util';
 import { play, playForSan, unlockAudio } from '../chess/sound';
 import { newId, saveGame, type Result } from '../store/db';
 import { judgeMove } from '../review/attempt';
+import { describeMove } from '../review/purpose';
+
+const BAD = ['inaccuracy', 'mistake', 'blunder', 'miss'];
 import type { Cls } from '../review/types';
 
 export interface TimeControl {
@@ -52,6 +55,10 @@ export interface CoachNote {
   reply: string | null;
   ply: number;
   square: string;
+  /** 최선 수가 하는 일(나쁜 수일 때) */
+  why?: string;
+  /** 상대 다음 수가 노리는 것 */
+  replyWhy?: string;
 }
 
 export type Phase = 'setup' | 'playing' | 'over';
@@ -247,7 +254,19 @@ export function useBotGame(active: boolean) {
         const h = game.current.history({ verbose: true });
         if (gameId.current !== id || h[ply - 1]?.lan !== uci) return;
         if (j.cls === 'inaccuracy' || j.cls === 'mistake' || j.cls === 'blunder') play('bad');
-        setCoach({ cls: j.cls, san: j.san, bestSan: j.bestSan, reply: j.reply[0] ?? null, ply, square: uci.slice(2, 4) });
+        // 나쁜 수면 최선 수가 하는 일과 상대 다음 수가 노리는 것도(분석은 캐시에서 재사용)
+        let why: string | undefined;
+        let replyWhy: string | undefined;
+        if (BAD.includes(j.cls)) {
+          const [a, b] = await Promise.all([quick(fenBefore), j.fenAfter ? quick(j.fenAfter).catch(() => null) : null]);
+          if (gameId.current !== id) return;
+          if (a.lines[0]?.pv.length && j.bestUci !== uci) why = describeMove(fenBefore, a.lines[0].pv, 4).text;
+          if (b?.lines[0]?.pv.length) {
+            const rw = describeMove(j.fenAfter, b.lines[0].pv, 4).text;
+            if (/잡아|노려|포크|체크|메이트|승격/.test(rw)) replyWhy = rw;
+          }
+        }
+        setCoach({ cls: j.cls, san: j.san, bestSan: j.bestSan, reply: j.reply[0] ?? null, ply, square: uci.slice(2, 4), why, replyWhy });
       } catch (e) {
         if (!isCancel(e)) console.error(e);
       }
