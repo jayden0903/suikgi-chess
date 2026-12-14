@@ -106,7 +106,7 @@ export const BOTS: Bot[] = [
     elo: 1300,
     group: '중급',
     desc: '함정을 좋아하는 여우. 방심하면 당해요.',
-    cfg: { kind: 'maia', net: 1300, temp: 0.84, topP: 0.95, fallback: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 } },
+    cfg: { kind: 'maia', net: 1300, temp: 0.82, topP: 0.95, fallback: { kind: 'soft', depth: 5, multipv: 5, temp: 560, natW: 0.25, blunder: 0.21, maxLoss: 700 } },
     tempo: 2.6,
     talk: {
       start: ['후후, 함정 조심해.', '네가 어떤 수를 둘지 궁금한걸.'],

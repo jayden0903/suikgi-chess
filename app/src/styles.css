@@ -2161,3 +2161,35 @@ a.btn {
     display: none;
   }
 }
+
+/* ---------- 새 기능 안내 ---------- */
+.whats-new {
+  position: fixed;
+  z-index: 55;
+  right: 16px;
+  bottom: 16px;
+  width: min(380px, calc(100vw - 24px));
+  background: #302e2a;
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.whats-new ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--ink2);
+}
+.whats-new .btn {
+  justify-self: end;
+}
+@media (max-width: 860px) {
+  .whats-new {
+    right: 12px;
+    bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 10px);
+  }
+}

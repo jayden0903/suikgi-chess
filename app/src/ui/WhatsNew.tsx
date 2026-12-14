@@ -1,0 +1,43 @@
+// 업데이트 뒤 한 번 보여주는 "새 기능" 카드(확인을 누르면 다시 안 보임)
+import { useState } from 'react';
+
+const ID = '2026-12-15';
+const KEY = 'suikgi:whatsnew';
+const ITEMS = [
+  '봇이 사람처럼 둬요: 실제 사람 대국으로 학습한 신경망(Maia)으로, 레이팅도 사람 데이터로 다시 맞췄어요.',
+  '미리 두기: 봇이 생각하는 동안 내 수를 예약할 수 있어요.',
+  '리뷰 설명 강화: 무엇이 공격받고 있었는지, 최선 수가 무엇을 하는지, 놓친 기회가 무엇이었는지 알려줘요.',
+  '학습 탭: 전술·메이트 패턴 강의 9개와 오프닝 8개를 더했어요.',
+];
+
+export default function WhatsNew() {
+  const [show, setShow] = useState(() => {
+    try {
+      return localStorage.getItem(KEY) !== ID;
+    } catch {
+      return false;
+    }
+  });
+  if (!show) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(KEY, ID);
+    } catch {
+      /* 저장 못 해도 닫기 */
+    }
+    setShow(false);
+  };
+  return (
+    <div className="whats-new" role="dialog" aria-label="새 기능">
+      <b>새로워진 점</b>
+      <ul>
+        {ITEMS.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <button className="btn sm primary" onClick={close}>
+        확인
+      </button>
+    </div>
+  );
+}
