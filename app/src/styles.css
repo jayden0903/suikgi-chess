@@ -2122,3 +2122,8 @@ a.btn {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.sq-pre {
+  position: absolute;
+  inset: 0;
+  background: rgba(214, 72, 60, 0.5);
+}

@@ -24,6 +24,51 @@ export interface BoardProps {
   /** fen이 바뀔 때 lastMove를 미끄러지듯 보여줄지(뒤로 가기 등에서는 false) */
   animate?: boolean;
   onMove?: (uci: string) => void;
+  /** 상대 차례에 정해 둔 수(미리 두기). onPremove가 있으면 상대 차례에도 내 기물(moveColor)을 움직여 예약 */
+  premove?: string | null;
+  onPremove?: (uci: string | null) => void;
+}
+
+/**
+ * 미리 두기 후보 칸: 상대 수에 따라 길이 열리거나 잡을 기물이 생길 수 있으므로
+ * 다른 기물은 무시하고 기물의 움직임 모양만으로 계산(lichess와 같은 방식). 실제 합법 여부는 둘 때 확인.
+ */
+export function premoveTargets(chess: Chess, from: Square, color: Color): Square[] {
+  const p = chess.get(from);
+  if (!p || p.color !== color) return [];
+  const f = FILES.indexOf(from[0]);
+  const r = parseInt(from[1], 10) - 1;
+  const out: Square[] = [];
+  const add = (df: number, dr: number) => {
+    const nf = f + df,
+      nr = r + dr;
+    if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) out.push(sqName(nf, nr));
+  };
+  const ray = (df: number, dr: number) => {
+    for (let k = 1; k < 8; k++) add(df * k, dr * k);
+  };
+  if (p.type === 'p') {
+    const dir = color === 'w' ? 1 : -1;
+    add(0, dir);
+    if (r === (color === 'w' ? 1 : 6)) add(0, 2 * dir);
+    add(-1, dir);
+    add(1, dir);
+  } else if (p.type === 'n') {
+    for (const [a, b] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) add(a, b);
+  } else if (p.type === 'k') {
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) add(a, b);
+    const home = color === 'w' ? 'e1' : 'e8';
+    if (from === home) {
+      const rights = chess.getCastlingRights(color);
+      if (rights.k) add(2, 0);
+      if (rights.q) add(-2, 0);
+    }
+  } else {
+    if (p.type !== 'b') [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => ray(a, b));
+    if (p.type !== 'r') [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => ray(a, b));
+  }
+  // 내 기물이 있는 칸은 그 기물이 잡히면 갈 수 있으므로 제외하지 않음(lichess와 같음)
+  return out;
 }
 
 const FILES = 'abcdefgh';
@@ -67,6 +112,11 @@ export default function Board(props: BoardProps) {
   }, [fen]);
   const turn = chess.turn();
   const movable = interactive && (props.moveColor ?? turn) === turn;
+  // 미리 두기: 상대 차례에 내 기물로 수를 예약
+  const pmode = interactive && !!props.onPremove && !!props.moveColor && props.moveColor !== turn;
+  const actor: Color = pmode ? props.moveColor! : turn;
+  const canAct = movable || pmode;
+  const premove = props.premove ?? null;
 
   const [selected, setSelected] = useState<Square | null>(null);
   // 드래그 상태: ref가 진짜 값(빠른 연속 이벤트에서도 최신), state는 고스트 그리기용
@@ -89,8 +139,11 @@ export default function Board(props: BoardProps) {
   useLayoutEffect(() => {
     if (prevFen.current === fen) return;
     prevFen.current = fen;
-    setSelected(null);
-    setDrag(null);
+    // 내 기물을 잡고 있던 중이면(미리 두기 중 상대가 둠) 선택·드래그를 유지해 그대로 둘 수 있게
+    const own = props.moveColor;
+    const keep = (sq: Square | null | undefined) => !!sq && !!own && chess.get(sq)?.color === own;
+    setSelected((s) => (keep(s) ? s : null));
+    if (!keep(dragRef.current?.from)) setDrag(null);
     setPromo(null);
     setMarks({ arrows: [], circles: [] });
     const skip = droppedByDrag.current;
@@ -109,13 +162,14 @@ export default function Board(props: BoardProps) {
   }, [interactive]);
 
   const targets = useMemo(() => {
+    if (selected && pmode) return premoveTargets(chess, selected, actor).map((to) => ({ to, capture: !!chess.get(to) }));
     if (!selected || !movable) return [] as { to: Square; capture: boolean }[];
     const seen = new Set<string>();
     return chess
       .moves({ square: selected, verbose: true })
       .filter((m) => (seen.has(m.to) ? false : (seen.add(m.to), true)))
       .map((m) => ({ to: m.to, capture: !!m.captured }));
-  }, [selected, movable, chess]);
+  }, [selected, movable, pmode, actor, chess]);
 
   const checkSq = chess.inCheck() ? kingSquare(chess, turn) : null;
 
@@ -135,6 +189,14 @@ export default function Board(props: BoardProps) {
   }
 
   function attempt(from: Square, to: Square, byDrag: boolean): boolean {
+    if (pmode) {
+      if (!premoveTargets(chess, from, actor).includes(to)) return false;
+      const p = chess.get(from);
+      const promo = p?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : '';
+      setSelected(null);
+      props.onPremove?.(from + to + promo);
+      return true;
+    }
     const legal = chess.moves({ square: from, verbose: true }).filter((m) => m.to === to);
     if (!legal.length) return false;
     if (legal.some((m) => m.promotion)) {
@@ -153,23 +215,30 @@ export default function Board(props: BoardProps) {
     const sq = squareAt(e.clientX, e.clientY);
     if (!sq) return;
     if (e.button === 2) {
+      // 우클릭: 예약한 미리 두기 취소(없으면 화살표 그리기)
+      if (premove) {
+        props.onPremove?.(null);
+        setSelected(null);
+        return;
+      }
       drawFrom.current = sq;
       return;
     }
     if (e.button > 0) return;
     if (marks.arrows.length || marks.circles.length) setMarks({ arrows: [], circles: [] });
-    if (movable && selected && sq !== selected && targets.some((t) => t.to === sq)) {
+    if (canAct && selected && sq !== selected && targets.some((t) => t.to === sq)) {
       attempt(selected, sq, false);
       return;
     }
     const p = chess.get(sq);
-    if (movable && p && p.color === turn) {
+    if (canAct && p && p.color === actor) {
       setSelected(sq);
       const { x, y } = relPos(e.clientX, e.clientY);
       setDrag({ from: sq, sx: x, sy: y, x, y, moved: false, wasSelected: selected === sq });
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } else {
       setSelected(null);
+      if (premove) props.onPremove?.(null); // 빈 곳을 누르면 미리 두기 취소
     }
   }
 
@@ -234,6 +303,7 @@ export default function Board(props: BoardProps) {
           {isLast && <div className="sq-last" />}
           {highlight.includes(sq) && <div className="sq-hint" />}
           {selected === sq && <div className="sq-sel" />}
+          {premove && (premove.slice(0, 2) === sq || premove.slice(2, 4) === sq) && <div className="sq-pre" />}
           {checkSq === sq && <div className="sq-check" />}
           {settings.coords && fx === 0 && <span className="coord coord-rank">{rank + 1}</span>}
           {settings.coords && fy === 7 && <span className="coord coord-file">{FILES[file]}</span>}
@@ -266,7 +336,7 @@ export default function Board(props: BoardProps) {
     <div className="board-wrap">
       <div
         ref={ref}
-        className={'board' + (movable ? ' movable' : '')}
+        className={'board' + (canAct ? ' movable' : '')}
         style={{ ['--light' as string]: theme.light, ['--dark' as string]: theme.dark }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

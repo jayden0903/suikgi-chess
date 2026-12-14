@@ -81,6 +81,14 @@ export function useBotGame(active: boolean) {
   const [clock, setClock] = useState<{ w: number; b: number } | null>(null);
   const clockRef = useRef(clock);
   clockRef.current = clock;
+  // 미리 두기: 봇이 생각하는 동안 예약한 내 수. 봇이 두면 합법일 때 바로 둠
+  const [premove, setPremoveState] = useState<string | null>(null);
+  const premoveRef = useRef<string | null>(null);
+  const setPremove = useCallback((u: string | null) => {
+    premoveRef.current = u;
+    setPremoveState(u);
+  }, []);
+  const userMoveRef = useRef<(uci: string) => void>(() => {});
 
   const game = useRef(new Chess());
   const cfg = useRef<GameConfig | null>(null);
@@ -115,6 +123,8 @@ export function useBotGame(active: boolean) {
     const c = cfg.current!;
     const id = gameId.current;
     engine.cancel(BOT_TAG);
+    premoveRef.current = null;
+    setPremoveState(null);
     setPhaseBoth('over');
     setThinking(false);
     const winner: Color | null = result === '1-0' ? 'w' : result === '0-1' ? 'b' : null;
@@ -211,8 +221,16 @@ export function useBotGame(active: boolean) {
     else if (m.san.includes('+') && Math.random() < 0.5) setSpeech(say(c.bot, 'check'));
     sync();
     setHint({ stage: 0 });
-    if (!checkEnd()) quick(g.fen()).catch(() => {}); // 사용자가 생각하는 동안 미리 분석
-  }, [sync, checkEnd, increment, quick]);
+    if (checkEnd()) return setPremove(null);
+    const pm = premoveRef.current;
+    if (pm) {
+      setPremove(null);
+      const legal = g.moves({ verbose: true }).some((x) => x.from === pm.slice(0, 2) && x.to === pm.slice(2, 4));
+      // 봇 수 애니메이션이 보이도록 아주 잠깐 뒤에 둠
+      if (legal) return void setTimeout(() => userMoveRef.current(pm), 120);
+    }
+    quick(g.fen()).catch(() => {}); // 사용자가 생각하는 동안 미리 분석
+  }, [sync, checkEnd, increment, quick, setPremove]);
 
   const runCoach = useCallback(
     async (fenBefore: string, uci: string, ply: number) => {
@@ -251,6 +269,7 @@ export function useBotGame(active: boolean) {
     },
     [sync, checkEnd, botTurn, runCoach, increment],
   );
+  userMoveRef.current = userMove;
 
   const start = useCallback(
     (c: GameConfig) => {
@@ -258,6 +277,7 @@ export function useBotGame(active: boolean) {
       engine.cancel(COACH_TAG);
       cfg.current = c;
       gameId.current = newId();
+      setPremove(null);
       game.current = c.startFen ? new Chess(c.startFen) : new Chess();
       cache.current.clear();
       setConfig(c);
@@ -292,6 +312,7 @@ export function useBotGame(active: boolean) {
     engine.cancel(BOT_TAG);
     engine.cancel(COACH_TAG);
     cache.current.clear();
+    setPremove(null);
     setThinking(false);
     setCoach(null);
     setHint({ stage: 0 });
@@ -324,6 +345,7 @@ export function useBotGame(active: boolean) {
     engine.cancel(BOT_TAG);
     engine.cancel(COACH_TAG);
     gameId.current = '';
+    setPremove(null);
     setThinking(false);
     setPhaseBoth('setup');
   }, []);
@@ -378,6 +400,8 @@ export function useBotGame(active: boolean) {
     moves,
     speech,
     thinking,
+    premove,
+    setPremove,
     over,
     savedId,
     hint,

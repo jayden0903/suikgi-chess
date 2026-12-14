@@ -102,8 +102,10 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
           <Board
             fen={g.fen}
             orientation={orientation}
-            interactive={playing && g.turn === userColor}
+            interactive={playing}
             moveColor={userColor}
+            premove={g.premove}
+            onPremove={g.setPremove}
             lastMove={last ? [last.from, last.to] : null}
             arrows={g.hintArrow ? [{ from: g.hintArrow.from, to: g.hintArrow.to, color: '#d98a2b' }] : []}
             highlight={g.hint.stage >= 1 && g.hint.uci ? [g.hint.uci.slice(0, 2)] : []}

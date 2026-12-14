@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import Board from '../src/chess/Board';
+import Board, { premoveTargets } from '../src/chess/Board';
+import { Chess } from 'chess.js';
 
 // jsdom에는 레이아웃이 없으므로 보드를 800×800으로 가정(칸 = 100px)
 beforeEach(() => {
@@ -159,5 +160,69 @@ describe('Board', () => {
     // 뒤로 가기 등 animate=false
     act(() => rerender(<Board fen={START} orientation="w" lastMove={null} animate={false} onMove={onMove} />));
     expect(container.querySelector('.piece.slide')).toBeNull();
+  });
+
+  describe('미리 두기', () => {
+    // 백이 e4를 둔 뒤, 흑(봇) 차례
+    const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+    it('상대 차례에 내 기물을 탭-탭하면 수를 예약하고, 칸을 표시', () => {
+      const onPremove = vi.fn();
+      const onMove = vi.fn();
+      const { container, rerender } = render(<Board fen={AFTER_E4} orientation="w" interactive moveColor="w" onMove={onMove} onPremove={onPremove} />);
+      const el = board(container);
+      tap(el, 'g1');
+      tap(el, 'f3');
+      expect(onPremove).toHaveBeenCalledWith('g1f3');
+      expect(onMove).not.toHaveBeenCalled();
+      rerender(<Board fen={AFTER_E4} orientation="w" interactive moveColor="w" premove="g1f3" onMove={onMove} onPremove={onPremove} />);
+      expect(container.querySelectorAll('.sq-pre').length).toBe(2);
+    });
+
+    it('드래그로도 예약되고, 지금은 막혀 있어도 길이 열릴 수 있는 칸(비숍 대각선)도 허용', () => {
+      const onPremove = vi.fn();
+      const { container } = render(<Board fen={AFTER_E4} orientation="w" interactive moveColor="w" onPremove={onPremove} />);
+      const el = board(container);
+      fireEvent.pointerDown(el, at('f1'));
+      fireEvent.pointerMove(el, at('c4'));
+      fireEvent.pointerUp(el, at('c4'));
+      expect(onPremove).toHaveBeenLastCalledWith('f1c4');
+      // 폰 대각선(지금은 잡을 기물이 없어도) 예약 가능, 모양이 안 맞는 칸은 불가
+      tap(el, 'd2');
+      tap(el, 'e3');
+      expect(onPremove).toHaveBeenLastCalledWith('d2e3');
+      onPremove.mockClear();
+      tap(el, 'g1');
+      tap(el, 'g3');
+      expect(onPremove).not.toHaveBeenCalled();
+    });
+
+    it('빈 곳을 누르거나 우클릭하면 예약 취소', () => {
+      const onPremove = vi.fn();
+      const { container } = render(<Board fen={AFTER_E4} orientation="w" interactive moveColor="w" premove="g1f3" onPremove={onPremove} />);
+      const el = board(container);
+      tap(el, 'd5');
+      expect(onPremove).toHaveBeenLastCalledWith(null);
+      onPremove.mockClear();
+      fireEvent.pointerDown(el, { ...at('a6'), button: 2 });
+      expect(onPremove).toHaveBeenLastCalledWith(null);
+    });
+
+    it('승격 칸으로 예약하면 퀸 승격', () => {
+      const onPremove = vi.fn();
+      const { container } = render(<Board fen="7k/P7/8/8/8/8/8/K7 b - - 0 1" orientation="w" interactive moveColor="w" onPremove={onPremove} />);
+      const el = board(container);
+      tap(el, 'a7');
+      tap(el, 'a8');
+      expect(onPremove).toHaveBeenCalledWith('a7a8q');
+    });
+
+    it('premoveTargets: 나이트·킹(캐슬링)·상대 기물은 계산 안 함', () => {
+      const c = new Chess(AFTER_E4);
+      expect(premoveTargets(c, 'g1', 'w').sort()).toEqual(['e2', 'f3', 'h3']);
+      expect(premoveTargets(c, 'e7', 'w')).toEqual([]);
+      const castle = new Chess('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R b KQkq - 0 1');
+      expect(premoveTargets(castle, 'e1', 'w')).toEqual(expect.arrayContaining(['g1', 'c1']));
+    });
   });
 });
