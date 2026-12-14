@@ -142,7 +142,7 @@ export const BOTS: Bot[] = [
     elo: 1900,
     group: '고급',
     desc: '판 전체를 내려다보는 전략가.',
-    cfg: { kind: 'maia', net: 1900, temp: 0.6, topP: 0.85, check: { depth: 6, margin: 400, prob: 0.15 }, fallback: { kind: 'soft', depth: 9, multipv: 4, temp: 200, natW: 0.1, blunder: 0.14, maxLoss: 500 } },
+    cfg: { kind: 'maia', net: 1900, temp: 0.52, topP: 0.85, check: { depth: 7, margin: 320, prob: 0.32 }, fallback: { kind: 'soft', depth: 9, multipv: 4, temp: 200, natW: 0.1, blunder: 0.14, maxLoss: 500 } },
     tempo: 3.3,
     talk: {
       start: ['높은 곳에서 보면 다 보여.', '좋은 계획을 보여줘.'],
