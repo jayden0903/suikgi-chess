@@ -1,6 +1,7 @@
 // 누적 통계(순수 함수) — 기록 탭과 테스트가 사용
 import type { GameRecord } from '../store/db';
 import { TAG_INFO, type Tag } from '../review/types';
+import { estimateRating } from '../review/winprob';
 
 export type PhaseKey = 'opening' | 'middlegame' | 'endgame';
 export const PHASE_KO: Record<PhaseKey, string> = { opening: '오프닝', middlegame: '미들게임', endgame: '엔드게임' };
@@ -26,7 +27,10 @@ export function computeStats(games: GameRecord[]) {
   const prev = accs.slice(-20, -10);
   const recentAcc = avg(recent);
   const trend: number | null = prev.length ? recentAcc - avg(prev) : null;
-  const recentRating = rev.length ? Math.round(avg(rev.slice(-10).map((g) => g.summary!.rating)) / 50) * 50 : 0;
+  // 저장된 값 대신 현재 보정표로 다시 계산(예전에 리뷰한 게임도 같은 기준)
+  const recentRating = rev.length
+    ? Math.round(avg(rev.slice(-10).map((g) => estimateRating(g.summary!.accuracy, g.summary!.userMoves ?? 30))) / 50) * 50
+    : 0;
 
   const phaseAvg = (k: PhaseKey) => {
     const v = rev.map((g) => g.summary!.phase[k]).filter((x): x is number => x !== null);
