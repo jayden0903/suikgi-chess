@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { NavContext, type Nav, type PlayRequest, type Tab } from './nav';
+import { NavContext, type AnalysisRequest, type Nav, type PlayRequest, type Tab } from './nav';
 import PlayScreen from './screens/PlayScreen';
 import ReviewScreen from './screens/review/ReviewScreen';
-import HistoryScreen from './screens/HistoryScreen';
+import AnalysisScreen from './screens/AnalysisScreen';
+import MoreScreen from './screens/MoreScreen';
 import PuzzleScreen from './screens/PuzzleScreen';
-import SettingsScreen from './screens/SettingsScreen';
 import { engine } from './engine/stockfish';
 import { installAudioUnlock } from './chess/sound';
-import { IconPlay, IconPuzzle, IconReview, IconSettings, IconStats } from './ui/icons';
+import { IconAnalysis, IconPlay, IconPuzzle, IconReview, IconStats } from './ui/icons';
+import { Toaster } from './ui/toast';
 
 const TABS: { id: Tab; label: string; Icon: ComponentType<{ size?: number }> }[] = [
   { id: 'play', label: '대국', Icon: IconPlay },
   { id: 'review', label: '리뷰', Icon: IconReview },
+  { id: 'analysis', label: '분석', Icon: IconAnalysis },
   { id: 'puzzles', label: '퍼즐', Icon: IconPuzzle },
-  { id: 'history', label: '기록', Icon: IconStats },
-  { id: 'settings', label: '설정', Icon: IconSettings },
+  { id: 'more', label: '기록', Icon: IconStats },
 ];
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
   const [gameId, setGameId] = useState<string | null>(null);
   const [initialPly, setInitialPly] = useState<number | null>(null);
   const [playRequest, setPlayRequest] = useState<PlayRequest | null>(null);
+  const [analysisRequest, setAnalysisRequest] = useState<AnalysisRequest | null>(null);
 
   useEffect(() => {
     installAudioUnlock();
@@ -36,14 +38,19 @@ export default function App() {
       setInitialPly(opts?.ply ?? null);
     }
     if (t === 'play' && opts?.fen && opts.color) setPlayRequest({ id: Date.now(), fen: opts.fen, color: opts.color });
+    if (t === 'analysis' && opts?.fen) setAnalysisRequest({ id: Date.now(), fen: opts.fen, moves: opts.moves ?? [], ply: opts.ply ?? 0 });
     window.scrollTo(0, 0);
   }, []);
 
-  const nav = useMemo<Nav>(() => ({ tab, gameId, initialPly, playRequest, go }), [tab, gameId, initialPly, playRequest, go]);
+  const nav = useMemo<Nav>(
+    () => ({ tab, gameId, initialPly, playRequest, analysisRequest, go }),
+    [tab, gameId, initialPly, playRequest, analysisRequest, go],
+  );
 
   return (
     <NavContext.Provider value={nav}>
       <div className="statusbar-shade" aria-hidden />
+      <Toaster />
       <div className="app">
         <nav className="rail" aria-label="주 메뉴">
           <button className="logo" onClick={() => go('play')} aria-label="수읽기 홈">
@@ -67,9 +74,12 @@ export default function App() {
             <PlayScreen active={tab === 'play'} />
           </div>
           {tab === 'review' && <ReviewScreen />}
+          {/* 분석 보드도 탭을 옮겨도 유지 */}
+          <div hidden={tab !== 'analysis'}>
+            <AnalysisScreen active={tab === 'analysis'} />
+          </div>
           {tab === 'puzzles' && <PuzzleScreen />}
-          {tab === 'history' && <HistoryScreen />}
-          {tab === 'settings' && <SettingsScreen />}
+          {tab === 'more' && <MoreScreen />}
         </main>
       </div>
     </NavContext.Provider>

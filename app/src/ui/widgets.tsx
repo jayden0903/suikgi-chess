@@ -3,12 +3,36 @@ import type { Score } from '../engine/stockfish';
 import { CLS_INFO, type Cls } from '../review/types';
 import { evalBarRatio, formatScore, winWhite } from '../review/winprob';
 
+/** 분류 아이콘: 색 원판 위 흰 글리프(직접 그린 SVG) */
 export function ClsIcon({ cls, size = 18 }: { cls: Cls; size?: number }) {
   const i = CLS_INFO[cls];
+  const txt = (t: string, fs = 13) => (
+    <text x="12" y="12.5" textAnchor="middle" dominantBaseline="central" fontSize={fs} fontWeight="900" fill="#fff" fontFamily="-apple-system,system-ui,sans-serif" letterSpacing="-1">
+      {t}
+    </text>
+  );
+  const glyph: Record<Cls, React.ReactNode> = {
+    brilliant: txt('!!', 12),
+    great: txt('!', 15),
+    best: <path d="M12 5.2l2.05 4.15 4.58.67-3.32 3.23.79 4.56L12 15.65l-4.1 2.16.79-4.56-3.32-3.23 4.58-.67z" fill="#fff" />,
+    excellent: <path d="M8.2 11.2v6.6H6.4v-6.6zm1.6 6.6V11l2.6-4.2c.8.1 1.3.8 1.1 1.6l-.5 2.4h3.4c.9 0 1.5.8 1.3 1.6l-1 4.5c-.2.6-.7.9-1.3.9z" fill="#fff" />,
+    good: <path d="M7 12.4l3.2 3.1L17.2 8.6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />,
+    book: (
+      <g fill="none" stroke="#fff" strokeWidth="1.7" strokeLinejoin="round">
+        <path d="M5.6 7.6c2.2-.9 4.3-.8 6.4.6 2.1-1.4 4.2-1.5 6.4-.6v8.8c-2.2-.9-4.3-.8-6.4.6-2.1-1.4-4.2-1.5-6.4-.6z" />
+        <path d="M12 8.2v8.8" />
+      </g>
+    ),
+    inaccuracy: txt('?!', 11.5),
+    mistake: txt('?', 15),
+    miss: <path d="M8.4 8.4l7.2 7.2M15.6 8.4l-7.2 7.2" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />,
+    blunder: txt('??', 12),
+  };
   return (
-    <span className="cls-icon" style={{ background: i.color, width: size, height: size, fontSize: size * 0.5 }} title={i.ko} aria-label={i.ko}>
-      {i.sym}
-    </span>
+    <svg className="cls-icon" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={i.ko}>
+      <circle cx="12" cy="12" r="12" fill={i.color} />
+      {glyph[cls]}
+    </svg>
   );
 }
 

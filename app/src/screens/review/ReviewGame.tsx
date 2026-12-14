@@ -14,7 +14,8 @@ import { getGame, getReview, saveReview, type GameRecord } from '../../store/db'
 import { DEPTH_VALUE, useSettings } from '../../store/settings';
 import { useNav } from '../../nav';
 import { EvalBar, EvalGraph, Progress } from '../../ui/widgets';
-import { IconClose, IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlayFill, IconPrev } from '../../ui/icons';
+import { IconAnalysis, IconClose, IconCopy, IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlayFill, IconPrev } from '../../ui/icons';
+import { copyText } from '../../ui/toast';
 import Summary from './Summary';
 import MovesPanel, { MoveStrip } from './MovesPanel';
 
@@ -312,7 +313,6 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   const curEval = review && mode.kind === 'normal' ? review.evals[ply] : undefined;
   const marks = review ? review.moves.filter((m) => MARK_CLS.includes(m.cls)).map((m) => ({ ply: m.ply, cls: m.cls })) : [];
   const nextBad = review?.moves.find((m) => m.ply > ply && m.color === userColor && BAD_CLS.includes(m.cls))?.ply;
-  const nextKey = review?.keyMoments.find((k) => k > ply);
   const top: Color = orientation === 'w' ? 'b' : 'w';
   const nameOf = (c: Color) => (c === 'w' ? rec.white : rec.black);
   const accOf = (c: Color) => (review ? (c === 'w' ? review.white : review.black).accuracy.toFixed(1) : null);
@@ -342,6 +342,11 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     </div>
   );
 
+  const analyzeHere = () => {
+    const ucis = parsed.moves.map((mm) => mm.lan);
+    nav.go('analysis', { fen: parsed.startFen, moves: ucis, ply });
+  };
+
   return (
     <div className="review-page">
       <header className="rv-head">
@@ -350,7 +355,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
         </button>
         <div className="rv-title">
           <b>
-            {rec.white} <span className="muted">vs</span> {rec.black}
+            {rec.white} <span className="dim">vs</span> {rec.black}
           </b>
           <span className="muted tiny">
             {review?.opening ?? (progress ? '분석 중…' : '')}
@@ -367,7 +372,13 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
             </button>
           </div>
         )}
-        <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="보드 뒤집기">
+        <button className="icon-btn desk-only" onClick={analyzeHere} aria-label="분석 보드에서 열기" title="분석 보드">
+          <IconAnalysis size={20} />
+        </button>
+        <button className="icon-btn" onClick={() => void copyText(rec.pgn, 'PGN을 복사했어요')} aria-label="PGN 복사" title="PGN 복사">
+          <IconCopy size={19} />
+        </button>
+        <button className="icon-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} aria-label="보드 뒤집기" title="뒤집기">
           <IconFlip size={20} />
         </button>
       </header>
@@ -384,7 +395,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
               <b>{mode.src === 'reply' ? '이대로 두면' : '최선 진행'}</b>
               <span className="num">
                 {mode.idx === 0 ? (mode.src === 'reply' ? `${move?.san} 직후` : '실수 전 장면') : moveLabel(lineData.fens[mode.idx - 1], lineData.sans[mode.idx - 1])}
-                <span className="muted"> · {mode.idx}/{lineData.sans.length}</span>
+                <span className="dim"> · {mode.idx}/{lineData.sans.length}</span>
               </span>
               <button className="icon-btn" aria-label={mode.auto ? '멈춤' : '재생'} onClick={() => setLine(mode.idx >= lineData.sans.length ? 0 : mode.idx, mode.src, !mode.auto)}>
                 {mode.auto ? <IconPause size={18} /> : <IconPlayFill size={18} />}
@@ -419,58 +430,53 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
 
         <aside className="side">
           {progress && (
-            <div className="card">
-              <div className="row between">
-                <b>엔진 분석 중…</b>
-                <span className="muted small num">
-                  {progress.done}/{progress.total} · 깊이 {DEPTH_VALUE[settings.depth]}
-                </span>
+            <div className="rv-panel">
+              <div className="rv-sec">
+                <div className="row between">
+                  <b className="small">엔진 분석 중</b>
+                  <span className="muted tiny num">
+                    {progress.done}/{progress.total} · 깊이 {DEPTH_VALUE[settings.depth]}
+                  </span>
+                </div>
+                <Progress value={progress.done / Math.max(1, progress.total)} />
               </div>
-              <Progress value={progress.done / Math.max(1, progress.total)} />
-              <p className="muted tiny">이 기기에서 분석해요. 다른 탭으로 가면 멈춰요.</p>
             </div>
           )}
           {error && <div className="error">{error}</div>}
           {review &&
             (view === 'summary' ? (
-              <>
-                <button className="btn primary big" onClick={showMoves}>
-                  <IconPlayFill size={18} /> 수별 리뷰 시작
-                </button>
-                <EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => (p !== ply && jump(p), setView('moves'))} />
-                <Summary
-                  rec={rec}
-                  review={review}
-                  onJump={(p) => {
-                    jump(p);
-                    setView('moves');
-                  }}
-                  onChangeUser={changeUserColor}
-                  onReanalyze={(d) => {
-                    engine.cancel(REVIEW_TAG);
-                    setReview(null);
-                    void runAnalysis(rec, d);
-                  }}
-                  onPlay={() => nav.go('play')}
-                  onPuzzles={() => nav.go('puzzles')}
-                />
-              </>
+              <Summary
+                rec={rec}
+                review={review}
+                onStart={showMoves}
+                graph={<EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => (p !== ply && jump(p), setView('moves'))} />}
+                onJump={(p) => {
+                  jump(p);
+                  setView('moves');
+                }}
+                onChangeUser={changeUserColor}
+                onReanalyze={(d) => {
+                  engine.cancel(REVIEW_TAG);
+                  setReview(null);
+                  void runAnalysis(rec, d);
+                }}
+                onPlay={() => nav.go('play')}
+                onPuzzles={() => nav.go('puzzles')}
+              />
             ) : (
               <MovesPanel
                 review={review}
                 ply={ply}
                 mode={mode}
-                line={lineData ? { src: lineSrc, sans: lineData.sans } : null}
-                hasReply={!!replyData}
                 setMode={setMode}
                 setLine={setLine}
                 go={jump}
+                nextBad={nextBad}
                 onNext={playNext}
                 playing={playing}
                 atEnd={ply >= n}
-                nextBad={nextBad}
-                nextKey={nextKey}
                 onPlayFrom={playFromHere}
+                onAnalyze={analyzeHere}
                 graph={<EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => p !== ply && jump(p)} />}
               />
             ))}

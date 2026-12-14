@@ -27,16 +27,16 @@ export const CLS_ORDER: Cls[] = [
 ];
 
 export const CLS_INFO: Record<Cls, { ko: string; sym: string; color: string; desc: string }> = {
-  brilliant: { ko: '묘수', sym: '!!', color: '#26c2a3', desc: '좋은 기물 희생 — 찾기 어려운 최선수' },
-  great: { ko: '좋은 발견', sym: '!', color: '#5b8def', desc: '승부를 바꾼 수 또는 유일한 좋은 수' },
-  best: { ko: '최선', sym: '★', color: '#7fb848', desc: '엔진 1순위 수' },
-  excellent: { ko: '훌륭함', sym: '✓✓', color: '#95c45c', desc: '최선과 거의 같은 수' },
-  good: { ko: '좋음', sym: '✓', color: '#8fae8b', desc: '괜찮지만 더 좋은 수가 있었음' },
-  book: { ko: '정석', sym: '≡', color: '#b39470', desc: '알려진 오프닝 수' },
-  inaccuracy: { ko: '부정확', sym: '?!', color: '#f2c94c', desc: '조금 손해 보는 수' },
-  mistake: { ko: '실수', sym: '?', color: '#f2994a', desc: '형세를 확실히 나쁘게 만든 수' },
-  miss: { ko: '놓침', sym: '✕', color: '#e86a8f', desc: '상대 실수를 응징할 기회를 놓친 수' },
-  blunder: { ko: '블런더', sym: '??', color: '#e5484d', desc: '기물이나 승부를 잃는 큰 실수' },
+  brilliant: { ko: '묘수', sym: '!!', color: '#22b3a4', desc: '좋은 기물 희생 — 찾기 어려운 최선수' },
+  great: { ko: '좋은 발견', sym: '!', color: '#4f8fd8', desc: '승부를 바꾼 수 또는 유일한 좋은 수' },
+  best: { ko: '최선', sym: '★', color: '#78a83a', desc: '엔진 1순위 수' },
+  excellent: { ko: '훌륭함', sym: '✓✓', color: '#8ab452', desc: '최선과 거의 같은 수' },
+  good: { ko: '좋음', sym: '✓', color: '#8a9a74', desc: '괜찮지만 더 좋은 수가 있었음' },
+  book: { ko: '정석', sym: '≡', color: '#a5845f', desc: '알려진 오프닝 수' },
+  inaccuracy: { ko: '부정확', sym: '?!', color: '#e2b03a', desc: '조금 손해 보는 수' },
+  mistake: { ko: '실수', sym: '?', color: '#e5863a', desc: '형세를 확실히 나쁘게 만든 수' },
+  miss: { ko: '놓침', sym: '✕', color: '#e05a78', desc: '상대 실수를 응징할 기회를 놓친 수' },
+  blunder: { ko: '블런더', sym: '??', color: '#d7413b', desc: '기물이나 승부를 잃는 큰 실수' },
 };
 
 export const BAD_CLS: Cls[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
@@ -77,6 +77,15 @@ export const TAG_INFO: Record<Tag, { ko: string; tip: string }> = {
 
 export type Phase = 'opening' | 'middlegame' | 'endgame';
 
+/** 리뷰 화면에 보이는 사실 한 줄: "원인 · 나이트 무방비 · 8. cxd4" */
+export interface Fact {
+  k: string; // 라벨(원인·결과·최선·정석·희생…)
+  text: string;
+  tone: 'bad' | 'good' | 'info';
+  /** 함께 보여줄 수순: best=최선 진행(둔 수 대신), reply=둔 수 뒤 상대 진행 */
+  line?: { src: 'best' | 'reply'; len: number };
+}
+
 export interface MoveReview {
   ply: number; // 1부터
   color: Color;
@@ -103,6 +112,7 @@ export interface MoveReview {
   title: string;
   headline: string;
   notes: string[];
+  facts: Fact[];
 }
 
 export interface Lesson {

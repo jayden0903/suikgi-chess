@@ -109,6 +109,30 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     expect(san(reviews.hang, 'Be2').notes.join(' ')).not.toMatch(/이대로 두면/);
   });
 
+  it('사실 항목: 실수는 원인/결과/최선, 각 수순은 실제 수와 연결', () => {
+    const nxf7 = san(reviews.hang, 'Nxf7');
+    const ks = nxf7.facts.map((f) => f.k);
+    expect(ks).toContain('원인');
+    expect(ks).toContain('최선');
+    const cause = nxf7.facts.find((f) => f.k === '원인')!;
+    expect(cause.text).toBe('룩 무방비');
+    expect(cause.line?.src).toBe('reply');
+    expect(nxf7.replyLine.slice(0, cause.line!.len)).toContain('Qxh1+');
+    const bestF = nxf7.facts.find((f) => f.k === '최선')!;
+    expect(bestF.text).toMatch(new RegExp('^' + nxf7.bestSan!.replace('+', '\\+') + ' · 승률 \\d+%$'));
+    // 메이트 허용: 원인에 메이트 수순, 결과 항목은 중복하지 않음
+    const be2 = san(reviews.hang, 'Be2');
+    expect(be2.facts.find((f) => f.k === '원인')?.text).toBe('1수 메이트 허용');
+    expect(be2.facts.some((f) => f.k === '결과')).toBe(false);
+    // 좋은 수: 묘수는 희생 항목, 정석은 오프닝 이름
+    expect(san(reviews.opera, 'Nxb5').facts[0]).toMatchObject({ k: '희생', tone: 'good' });
+    expect(reviews.opera.moves[0].facts[0]).toMatchObject({ k: '정석' });
+    // 모든 사실의 수순 길이는 실제 수순 안
+    for (const r of Object.values(reviews))
+      for (const m of r.moves)
+        for (const f of m.facts) if (f.line) expect(f.line.len).toBeLessThanOrEqual((f.line.src === 'best' ? m.bestLine : m.replyLine).length);
+  });
+
   it('모든 수에 설명과 일관된 필드가 있음', () => {
     for (const r of Object.values(reviews)) {
       expect(r.evals.length).toBe(r.moves.length + 1);

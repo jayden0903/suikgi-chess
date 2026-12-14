@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, useEffect, type PointerEvent as RPointerEvent } from 'react';
 import { Chess, type Color, type Square, type PieceSymbol } from 'chess.js';
 import { BOARD_THEMES, useSettings } from '../store/settings';
-import { CLS_INFO, type Cls } from '../review/types';
+import type { Cls } from '../review/types';
+import { ClsIcon } from '../ui/widgets';
 import { kingSquare } from './util';
 
 export interface Arrow {
@@ -70,6 +71,9 @@ export default function Board(props: BoardProps) {
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null);
   const [anim, setAnim] = useState<{ to: string; dx: number; dy: number; id: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  // 사용자 표시(우클릭): 화살표·동그라미
+  const [marks, setMarks] = useState<{ arrows: Arrow[]; circles: string[] }>({ arrows: [], circles: [] });
+  const drawFrom = useRef<Square | null>(null);
   const prevFen = useRef(fen);
   const droppedByDrag = useRef(false);
 
@@ -80,6 +84,7 @@ export default function Board(props: BoardProps) {
     setSelected(null);
     setDrag(null);
     setPromo(null);
+    setMarks({ arrows: [], circles: [] });
     const skip = droppedByDrag.current;
     droppedByDrag.current = false;
     if (!animate || skip || !lastMove) {
@@ -136,9 +141,15 @@ export default function Board(props: BoardProps) {
   }
 
   function onPointerDown(e: RPointerEvent<HTMLDivElement>) {
-    if (promo || e.button > 0) return;
+    if (promo) return;
     const sq = squareAt(e.clientX, e.clientY);
     if (!sq) return;
+    if (e.button === 2) {
+      drawFrom.current = sq;
+      return;
+    }
+    if (e.button > 0) return;
+    if (marks.arrows.length || marks.circles.length) setMarks({ arrows: [], circles: [] });
     if (movable && selected && sq !== selected && targets.some((t) => t.to === sq)) {
       attempt(selected, sq, false);
       return;
@@ -162,6 +173,24 @@ export default function Board(props: BoardProps) {
   }
 
   function onPointerUp(e: RPointerEvent<HTMLDivElement>) {
+    if (e.button === 2 && drawFrom.current) {
+      const from = drawFrom.current;
+      drawFrom.current = null;
+      const to = squareAt(e.clientX, e.clientY);
+      if (!to) return;
+      setMarks((m) => {
+        if (to === from) {
+          const has = m.circles.includes(to);
+          return { ...m, circles: has ? m.circles.filter((c) => c !== to) : [...m.circles, to] };
+        }
+        const has = m.arrows.some((a) => a.from === from && a.to === to);
+        return {
+          ...m,
+          arrows: has ? m.arrows.filter((a) => !(a.from === from && a.to === to)) : [...m.arrows, { from, to, color: '#e9a23b' }],
+        };
+      });
+      return;
+    }
     if (!drag) return;
     const sq = squareAt(e.clientX, e.clientY);
     const d = drag;
@@ -229,9 +258,13 @@ export default function Board(props: BoardProps) {
         onContextMenu={(e) => e.preventDefault()}
       >
         {squares}
-        {arrows.length > 0 && (
+        {(arrows.length > 0 || marks.arrows.length > 0 || marks.circles.length > 0) && (
           <svg className="arrows" viewBox="0 0 800 800" aria-hidden>
-            {arrows.map((a, i) => {
+            {marks.circles.map((sq) => {
+              const c = center(sq);
+              return <circle key={'c' + sq} cx={c.x} cy={c.y} r={44} fill="none" stroke="#e9a23b" strokeWidth={8} opacity={0.9} />;
+            })}
+            {[...arrows, ...marks.arrows].map((a, i) => {
               const s = center(a.from);
               const t = center(a.to);
               const len = Math.hypot(t.x - s.x, t.y - s.y) || 1;
@@ -253,19 +286,13 @@ export default function Board(props: BoardProps) {
         )}
         {badge && settings.showBadgesOnBoard && (() => {
           const c = center(badge.square);
-          const info = CLS_INFO[badge.cls];
           return (
             <div
               key={badge.square + badge.cls}
               className="board-badge"
-              style={{
-                left: `${(c.fx + (c.fx === 7 ? 0.66 : 0.8)) * 12.5}%`,
-                top: `${(c.fy - (c.fy === 0 ? -0.04 : 0.2)) * 12.5}%`,
-                background: info.color,
-              }}
-              title={info.ko}
+              style={{ left: `${(c.fx + (c.fx === 7 ? 0.62 : 0.76)) * 12.5}%`, top: `${(c.fy - (c.fy === 0 ? -0.02 : 0.2)) * 12.5}%` }}
             >
-              {info.sym}
+              <ClsIcon cls={badge.cls} size={64} />
             </div>
           );
         })()}

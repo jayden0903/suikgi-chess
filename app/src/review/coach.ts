@@ -1,7 +1,8 @@
 // 규칙 기반 한국어 코치: 수별 설명, 게임 요약, 배울 점.
 import type { Color, PieceSymbol } from 'chess.js';
 import { PIECE_KO, formatLine, josa, moveLabel, sideName } from '../chess/util';
-import { CLS_INFO, TAG_INFO, BAD_CLS, type Lesson, type MoveReview, type SideSummary, type Tag } from './types';
+import { CLS_INFO, TAG_INFO, BAD_CLS, type Fact, type Lesson, type MoveReview, type SideSummary, type Tag } from './types';
+import { winFor } from './winprob';
 
 export interface ExplainExtra {
   mateIn?: number; // 놓친 메이트 수
@@ -40,7 +41,7 @@ const HEADLINE: Record<MoveReview['cls'], (san: string) => string> = {
   blunder: (s) => `${josa(s, '은는')} 큰 실수예요`,
 };
 
-export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; headline: string; notes: string[] } {
+export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; headline: string; notes: string[]; facts: Fact[] } {
   const title = `${moveLabel(m.fenBefore, m.san)} — ${CLS_INFO[m.cls].ko}`;
   const headline = HEADLINE[m.cls](m.san);
   const notes: string[] = [];
@@ -71,7 +72,7 @@ export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; he
     default:
       notes.push(...badNotes(m, x));
   }
-  return { title, headline, notes };
+  return { title, headline, notes, facts: buildFacts(m, x) };
 }
 
 function badNotes(m: MoveReview, x: ExplainExtra): string[] {
@@ -216,4 +217,64 @@ export function buildLessons(moves: MoveReview[], user: Color, side: SideSummary
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map(({ score: _s, ...l }) => l);
+}
+
+/** 손해·이득을 짧게 */
+function materialShort(loss: number): string {
+  const n = Math.abs(loss);
+  const what = n >= 9 ? '퀸급' : n >= 5 ? '룩급' : n >= 3 ? '기물 1개' : `폰 ${n}개`;
+  return loss > 0 ? `${what} 손해 (−${n})` : `${what} 이득에도 형세 악화 (+${n})`;
+}
+
+const PRINCIPLE: Partial<Record<Tag, string>> = { earlyQueen: '퀸 조기 출격', kingWalk: '캐슬링 전 킹 이동', fPawn: 'f폰 조기 전진' };
+
+/** 화면용 사실 목록: 원인 → 결과 → 최선 (나쁜 수), 정석·희생·유일한 수 (좋은 수) */
+export function buildFacts(m: MoveReview, x: ExplainExtra): Fact[] {
+  const f: Fact[] = [];
+  const best = m.bestSan ?? '';
+  const bestFact = (): Fact => ({ k: '최선', text: `${best} · 승률 ${pct(m.winBefore)}`, tone: 'good', line: { src: 'best', len: Math.min(6, m.bestLine.length) } });
+  switch (m.cls) {
+    case 'book':
+      f.push({ k: '정석', text: x.opening ?? '알려진 오프닝 수순', tone: 'info' });
+      break;
+    case 'brilliant':
+      f.push({ k: '희생', text: `${PIECE_KO[x.sacPiece ?? 'n']} 희생 · 승률 ${pct(m.winAfter)}`, tone: 'good', line: { src: 'reply', len: Math.min(6, m.replyLine.length) } });
+      break;
+    case 'great': {
+      const w2 = m.secondScore ? winFor(m.secondScore, m.color) : null;
+      f.push({ k: '유일한 수', text: m.secondSan && w2 !== null ? `차선 ${m.secondSan}였다면 승률 ${pct(w2)}` : '형세를 지키는 유일한 수', tone: 'good' });
+      break;
+    }
+    case 'best':
+      if (m.san.includes('#')) f.push({ k: '체크메이트', text: '게임 끝', tone: 'good' });
+      else if (x.mateIn) f.push({ k: '메이트', text: `${x.mateIn}수 메이트로 이어짐`, tone: 'good', line: { src: 'reply', len: Math.min(x.mateIn * 2 - 1, m.replyLine.length) } });
+      break;
+    case 'excellent':
+    case 'good':
+      if (best && m.bestUci !== m.uci) f.push({ ...bestFact(), tone: 'info' });
+      break;
+    default: {
+      const t = new Set<Tag>(m.tags);
+      if (t.has('missedPunish')) f.push({ k: '놓침', text: '상대 실수를 응징하지 못함', tone: 'bad' });
+      if (t.has('allowedMate') && x.allowedMateIn)
+        f.push({ k: '원인', text: `${x.allowedMateIn}수 메이트 허용`, tone: 'bad', line: { src: 'reply', len: Math.min(x.allowedMateIn * 2 - 1, m.replyLine.length) } });
+      if (t.has('missedMate') && x.mateIn)
+        f.push({ k: '원인', text: `${x.mateIn}수 메이트를 놓침`, tone: 'bad', line: { src: 'best', len: Math.min(x.mateIn * 2 - 1, m.bestLine.length) } });
+      if (t.has('hanging') && x.lostPiece)
+        f.push({ k: '원인', text: `${PIECE_KO[x.lostPiece.piece]} 무방비`, tone: 'bad', line: { src: 'reply', len: Math.min(x.lostPiece.ply ?? 1, m.replyLine.length) } });
+      if (t.has('missedFork') && x.forkPieces?.length)
+        f.push({ k: '원인', text: `${best} 포크(${x.forkPieces.map((p) => PIECE_KO[p]).join('·')})를 놓침`, tone: 'bad', line: { src: 'best', len: Math.min(3, m.bestLine.length) } });
+      else if (t.has('missedWin') && x.winPiece)
+        f.push({ k: '원인', text: `${best}로 ${PIECE_KO[x.winPiece.piece]} 획득 가능`, tone: 'bad', line: { src: 'best', len: Math.min(3, m.bestLine.length) } });
+      for (const tag of ['earlyQueen', 'kingWalk', 'fPawn'] as Tag[]) if (t.has(tag)) f.push({ k: '원칙', text: PRINCIPLE[tag]!, tone: 'info' });
+      const lineShown = t.has('allowedMate');
+      if (!lineShown && m.replyLine.length) {
+        const loss = x.lineLoss ?? 0;
+        const what = Math.abs(loss) >= 1 ? materialShort(loss) : '형세 악화';
+        f.push({ k: '결과', text: `${what} · 승률 ${pct(m.winBefore)} → ${pct(m.winAfter)}`, tone: 'bad', line: { src: 'reply', len: Math.min(x.lineLen ?? 4, m.replyLine.length) } });
+      }
+      if (best && m.bestUci !== m.uci) f.push(bestFact());
+    }
+  }
+  return f;
 }

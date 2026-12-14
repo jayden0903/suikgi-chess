@@ -53,7 +53,8 @@ export default function ImportPanel() {
     }
     const h = c.getHeaders();
     const me = settings.chesscomUser.toLowerCase();
-    const userColor: Color = userColorHint ?? (me && (h.Black ?? '').toLowerCase() === me ? 'b' : 'w');
+    const isMe = (name?: string) => !!name && (name === '나' || (!!me && name.toLowerCase() === me));
+    const userColor: Color = userColorHint ?? (isMe(h.Black) && !isMe(h.White) ? 'b' : 'w');
     const id = newId();
     await saveGame({
       id,

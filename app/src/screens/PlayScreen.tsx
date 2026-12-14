@@ -11,7 +11,6 @@ import { updateSettings, useSettings } from '../store/settings';
 import { useNav } from '../nav';
 import { openingNameAt } from '../review/openings';
 import { CLS_INFO, BAD_CLS } from '../review/types';
-import { josa } from '../chess/util';
 import { TIME_CONTROLS, useBotGame, type CoachNote } from '../play/useBotGame';
 
 export default function PlayScreen({ active }: { active: boolean }) {
@@ -35,12 +34,9 @@ export default function PlayScreen({ active }: { active: boolean }) {
 }
 
 function coachText(n: CoachNote): string {
-  const ko = CLS_INFO[n.cls].ko;
-  if (BAD_CLS.includes(n.cls))
-    return `${n.san}: ${ko}. 더 좋은 수는 ${n.bestSan}.${n.reply ? ` 상대의 ${josa(n.reply, '을를')} 조심하세요.` : ''} 무르기로 다시 생각해 보세요.`;
-  if (n.cls === 'best') return `${n.san}: 최선수예요!`;
-  if (n.cls === 'excellent') return `${n.san}: 훌륭해요. 최선(${n.bestSan})과 거의 같은 수예요.`;
-  return `${n.san}: 괜찮은 수. 더 정확한 수는 ${n.bestSan}.`;
+  if (BAD_CLS.includes(n.cls)) return `${n.san} · 최선 ${n.bestSan}${n.reply ? ` · 상대 위협 ${n.reply}` : ''}`;
+  if (n.cls === 'best') return `${n.san}`;
+  return `${n.san} · 최선 ${n.bestSan}`;
 }
 
 function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
@@ -142,19 +138,23 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
       </div>
 
       <aside className="side">
-        <div className="opponent m-second">
-          <Avatar spec={c.bot.avatar} size={48} />
-          <div className="bubble">
-            <b>{c.bot.name}</b>
-            {g.speech || '…'}
+        <div className="panel m-second">
+          <div className="panel-sec opponent">
+            <Avatar spec={c.bot.avatar} size={44} />
+            <div className="bubble">
+              <b>{c.bot.name}</b>
+              {g.speech || '…'}
+            </div>
           </div>
+          {g.coach && (
+            <div className="panel-sec coach-line">
+              <ClsIcon cls={g.coach.cls} size={22} />
+              <span>
+                <b style={{ color: CLS_INFO[g.coach.cls].color }}>{CLS_INFO[g.coach.cls].ko}</b> {coachText(g.coach)}
+              </span>
+            </div>
+          )}
         </div>
-        {g.coach && (
-          <div className="coach-line m-second" style={{ borderLeft: `4px solid ${CLS_INFO[g.coach.cls].color}` }}>
-            <ClsIcon cls={g.coach.cls} size={24} />
-            <span>{coachText(g.coach)}</span>
-          </div>
-        )}
         {playing ? (
           <div className="tools m-first">
             <button className="btn tool" onClick={() => confirm('기권할까요?') && g.resign()}>

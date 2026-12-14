@@ -22,7 +22,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 7;
+export const REVIEW_VERSION = 8;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -284,6 +284,7 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     title: '',
     headline: '',
     notes: [],
+    facts: [],
   };
   Object.assign(mr, explainMove(mr, extra));
   return mr;

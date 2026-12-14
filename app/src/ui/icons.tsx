@@ -161,3 +161,23 @@ export const IconPause = (p: P) => (
     <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
   </I>
 );
+export const IconAnalysis = (p: P) => (
+  <I {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d="M4 12h16M12 4v16" opacity=".35" />
+    <path d="M7 16l3.5-4 2.5 2 4-5" />
+  </I>
+);
+export const IconCopy = (p: P) => (
+  <I {...p}>
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+  </I>
+);
+export const IconMore = (p: P) => (
+  <I {...p}>
+    <circle cx="5.5" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
+  </I>
+);

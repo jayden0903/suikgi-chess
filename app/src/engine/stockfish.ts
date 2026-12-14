@@ -30,6 +30,8 @@ export interface AnalyzeOptions {
   limitElo?: number | null;
   priority?: number; // 높을수록 먼저
   tag?: string; // 취소용 태그
+  /** 탐색 중간 결과(깊이가 오를 때마다) — 분석 보드 실시간 표시용 */
+  onInfo?: (lines: EngineLine[], depth: number) => void;
 }
 
 export interface WorkerLike {
@@ -234,7 +236,15 @@ export class StockfishEngine {
     if (line.startsWith('info ') && line.includes(' pv ')) {
       if (job.preempted || line.includes(' lowerbound') || line.includes(' upperbound')) return;
       const parsed = parseInfo(line, job.fen.split(' ')[1] === 'b');
-      if (parsed) job.lines.set(parsed.mpv, parsed.line);
+      if (parsed) {
+        job.lines.set(parsed.mpv, parsed.line);
+        // 같은 깊이의 multipv가 모두 모였을 때 알림
+        const want = Math.max(1, job.opts.multipv ?? 1);
+        if (job.opts.onInfo && !job.cancelled && (parsed.mpv === want || parsed.mpv === job.lines.size)) {
+          const lines = [...job.lines.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+          if (lines.every((l) => l.depth === parsed.line.depth)) job.opts.onInfo(lines, parsed.line.depth);
+        }
+      }
       return;
     }
     if (line.startsWith('bestmove')) {

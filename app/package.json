@@ -20,7 +20,6 @@
     "stockfish": "^19.0.2"
   },
   "devDependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
