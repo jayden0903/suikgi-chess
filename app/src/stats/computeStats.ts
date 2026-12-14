@@ -28,8 +28,10 @@ export function computeStats(games: GameRecord[]) {
   const recentAcc = avg(recent);
   const trend: number | null = prev.length ? recentAcc - avg(prev) : null;
   // 저장된 값 대신 현재 보정표로 다시 계산(예전에 리뷰한 게임도 같은 기준)
-  const recentRating = rev.length
-    ? Math.round(avg(rev.slice(-10).map((g) => estimateRating(g.summary!.accuracy, g.summary!.userMoves ?? 30))) / 50) * 50
+  // 내 수가 8수 미만인 짧은 게임은 레이팅 추정에서 뺌
+  const rated = rev.filter((g) => (g.summary!.userMoves ?? 30) >= 8);
+  const recentRating = rated.length
+    ? Math.round(avg(rated.slice(-10).map((g) => estimateRating(g.summary!.accuracy, g.summary!.userMoves ?? 30))) / 50) * 50
     : 0;
 
   const phaseAvg = (k: PhaseKey) => {

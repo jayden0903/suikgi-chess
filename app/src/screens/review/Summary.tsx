@@ -41,7 +41,9 @@ export default function Summary(p: {
   const player = (c: Color) => {
     const s = c === 'w' ? review.white : review.black;
     // 저장된 값 대신 현재 보정표로 다시 계산(예전 리뷰도 재분석 없이 새 기준을 따름)
-    const rating = estimateRating(s.accuracy, review.moves.filter((m) => m.color === c).length);
+    const n = review.moves.filter((m) => m.color === c).length;
+    // 너무 짧은 게임은 정확도만으로 레이팅을 말하기 어려움
+    const rating = n >= 8 ? estimateRating(s.accuracy, n) : null;
     return (
       <div className="sum-p">
         <span className="nm">
@@ -49,7 +51,13 @@ export default function Summary(p: {
         </span>
         <span className={'sum-acc num ' + c}>{s.accuracy.toFixed(1)}</span>
         <span className="tiny muted">
-          게임 레이팅 <b className="num">{rating}</b>
+          {rating !== null ? (
+            <>
+              게임 레이팅 <b className="num">{rating}</b>
+            </>
+          ) : (
+            '수가 적어 레이팅 추정 없음'
+          )}
         </span>
       </div>
     );

@@ -70,7 +70,7 @@ export default function HistoryScreen() {
           </div>
           <div className="card wide">
             <div className="stat-label">추정 퍼포먼스</div>
-            <div className="stat-val">{s.recentRating}</div>
+            <div className="stat-val">{s.recentRating || '–'}</div>
             <div className="muted small">최근 게임 기준 참고값</div>
           </div>
 
