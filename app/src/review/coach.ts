@@ -175,82 +175,107 @@ export function summarize(moves: MoveReview[], white: SideSummary, black: SideSu
   return `${moveLabel(worst.fenBefore, worst.san)}(${who}의 ${CLS_INFO[worst.cls].ko})에서 흐름이 ${opp} 쪽으로 크게 넘어갔습니다. ${acc}${res}`;
 }
 
-/** 사용자 기준 "이번 게임에서 배울 점" (최대 3개) */
+/** 사용자 기준 "이번 게임에서 배울 점" (최대 3개). 이번 게임의 실제 장면을 예로 듦 */
 export function buildLessons(moves: MoveReview[], user: Color, side: SideSummary): Lesson[] {
   const mine = moves.filter((m) => m.color === user);
   const bad = mine.filter((m) => BAD_CLS.includes(m.cls));
-  const byTag = (tag: Tag) => bad.filter((m) => m.tags.includes(tag)).map((m) => m.ply);
+  const byTag = (tag: Tag) => bad.filter((m) => m.tags.includes(tag));
   const cands: (Lesson & { score: number })[] = [];
   const add = (score: number, l: Lesson) => cands.push({ ...l, score });
+  const label = (m: MoveReview) => moveLabel(m.fenBefore, m.san);
+  const list = (arr: string[]) => (arr.length > 2 ? `${arr.slice(0, 2).join(', ')} 등 ${arr.length}번` : arr.join(', '));
+  // 사실 항목에서 잃은 기물 이름 찾기
+  const lostName = (m: MoveReview) => {
+    for (const f of m.facts) {
+      const a = /^(폰|나이트|비숍|룩|퀸) 무방비/.exec(f.text);
+      if (a) return a[1];
+      const b = /^공격받던 \S+ (폰|나이트|비숍|룩|퀸)/.exec(f.text);
+      if (b) return b[1];
+    }
+    return null;
+  };
 
   const hanging = byTag('hanging');
   if (hanging.length)
     add(100 + hanging.length, {
       title: '기물을 공짜로 내주지 마세요',
-      body: `이번 게임에서 기물을 그냥 내준 수가 ${hanging.length}번 있었습니다. ${TAG_INFO.hanging.tip} 두기 직전 3초만 "상대가 지금 무엇을 잡을 수 있지?"를 확인하는 습관이 레이팅을 가장 빨리 올립니다.`,
-      plies: hanging,
+      body: `${
+        hanging.length === 1
+          ? `${josa(`${label(hanging[0])}${lostName(hanging[0]) ? `에서 ${lostName(hanging[0])}` : '에서 기물'}`, '을를')} 그냥 내줬어요.`
+          : `${list(hanging.map((m) => `${label(m)}${lostName(m) ? `에서 ${lostName(m)}` : ''}`))}처럼 기물을 그냥 내준 수가 있었어요.`
+      } ${TAG_INFO.hanging.tip} 두기 직전 3초만 "상대가 지금 무엇을 잡을 수 있지?"를 확인하는 습관이 레이팅을 가장 빨리 올립니다.`,
+      plies: hanging.map((m) => m.ply),
       action: 'puzzles',
     });
   const allowedMate = byTag('allowedMate');
   if (allowedMate.length)
     add(98, {
       title: '킹 안전을 먼저 챙기세요',
-      body: `상대에게 메이트를 허용한 장면이 ${allowedMate.length}번 있었습니다. ${TAG_INFO.allowedMate.tip}`,
-      plies: allowedMate,
+      body: `${list(allowedMate.map((m) => `${label(m)} 뒤 ${m.replyLine[0] ?? ''}`))}처럼 메이트를 허용한 장면이 있었어요. ${TAG_INFO.allowedMate.tip}`,
+      plies: allowedMate.map((m) => m.ply),
       action: 'puzzles',
     });
   const missedMate = byTag('missedMate');
   if (missedMate.length)
     add(92, {
       title: '체크메이트 기회를 찾는 연습',
-      body: `메이트를 놓친 장면이 ${missedMate.length}번 있었습니다. ${TAG_INFO.missedMate.tip}`,
-      plies: missedMate,
+      body: `${josa(list(missedMate.map((m) => `${label(m)} 대신 ${m.bestSan}`)), '으로로')} 메이트를 노릴 수 있었어요. ${TAG_INFO.missedMate.tip}`,
+      plies: missedMate.map((m) => m.ply),
       action: 'puzzles',
     });
-  const tactics = [...byTag('missedWin'), ...byTag('missedFork')].filter((v, i, a) => a.indexOf(v) === i);
+  // 응징을 놓친 수는 '상대 실수를 응징하세요'에서 다루므로 전술 기회에서는 뺌
+  const punish = byTag('missedPunish');
+  const tactics = [...byTag('missedWin'), ...byTag('missedFork')].filter((m, i, a) => a.indexOf(m) === i && !punish.includes(m));
   if (tactics.length)
     add(85 + tactics.length, {
       title: '전술 기회를 놓치고 있어요',
-      body: `물질을 얻을 수 있던 장면을 ${tactics.length}번 놓쳤습니다. ${TAG_INFO.missedWin.tip} 특히 ${TAG_INFO.missedFork.tip}`,
-      plies: tactics.sort((a, b) => a - b),
+      body: `${josa(list(tactics.map((m) => `${label(m)} 대신 ${m.bestSan}`)), '으로로')} 물질을 얻을 수 있었어요. ${TAG_INFO.missedWin.tip} 특히 ${TAG_INFO.missedFork.tip}`,
+      plies: tactics.map((m) => m.ply).sort((a, b) => a - b),
       action: 'puzzles',
     });
-  const punish = byTag('missedPunish');
   if (punish.length)
-    add(75, {
+    add(80 + punish.length, {
       title: '상대 실수를 응징하세요',
-      body: `상대가 실수한 직후 기회를 살리지 못한 장면이 ${punish.length}번 있었습니다. ${TAG_INFO.missedPunish.tip}`,
-      plies: punish,
+      body: `${josa(
+        list(
+          punish.map((m) => {
+            const prev = moves[m.ply - 2];
+            return prev ? `상대 ${label(prev)} 뒤에는 ${m.bestSan}` : `${m.bestSan}`;
+          }),
+        ),
+        '이가',
+      )} 정답이었어요. ${TAG_INFO.missedPunish.tip}`,
+      plies: punish.map((m) => m.ply),
       action: 'review',
     });
   const principles = [...byTag('earlyQueen'), ...byTag('kingWalk'), ...byTag('fPawn')];
   if (principles.length)
     add(65, {
       title: '오프닝 원칙 지키기',
-      body: '중앙(e4·d4·e5·d5)을 폰으로 차지하고, 나이트와 비숍을 먼저 전개하고, 빨리 캐슬링하세요. 같은 기물을 두 번 움직이거나 퀸을 일찍 꺼내는 건 피하세요.',
-      plies: principles,
+      body: `${list(principles.map((m) => label(m)))}처럼 원칙에서 벗어난 수가 있었어요. 중앙(e4·d4·e5·d5)을 폰으로 차지하고, 나이트와 비숍을 먼저 전개하고, 빨리 캐슬링하세요. 같은 기물을 두 번 움직이거나 퀸을 일찍 꺼내는 건 피하세요.`,
+      plies: principles.map((m) => m.ply),
       action: 'review',
     });
   if (side.phase.opening !== null && side.phase.opening < 70 && !principles.length)
     add(55, {
       title: '오프닝 정확도를 높이세요',
-      body: `오프닝 정확도가 ${side.phase.opening.toFixed(0)}%였습니다. 자주 두는 오프닝 하나를 정해 처음 6~8수의 목적(중앙, 전개, 캐슬링)을 이해해 보세요.`,
+      body: `오프닝 정확도가 ${side.phase.opening.toFixed(0)}%였습니다. 자주 두는 오프닝 하나를 정해 처음 6~8수의 목적(중앙, 전개, 캐슬링)을 이해해 보세요. 학습 탭의 오프닝 연습이 도움이 돼요.`,
       plies: mine.filter((m) => m.phase === 'opening' && BAD_CLS.includes(m.cls)).map((m) => m.ply),
       action: 'review',
     });
   if (side.phase.endgame !== null && side.phase.endgame < 70)
     add(60, {
       title: '엔드게임 기술',
-      body: `엔드게임 정확도가 ${side.phase.endgame.toFixed(0)}%였습니다. 엔드게임에서는 킹을 적극적으로 중앙으로 쓰고, 통과한 폰은 밀고, 룩은 폰 뒤에 두세요.`,
+      body: `엔드게임 정확도가 ${side.phase.endgame.toFixed(0)}%였습니다. 엔드게임에서는 킹을 적극적으로 중앙으로 쓰고, 통과한 폰은 밀고, 룩은 폰 뒤에 두세요. 학습 탭의 엔드게임 강의를 추천해요.`,
       plies: mine.filter((m) => m.phase === 'endgame' && BAD_CLS.includes(m.cls)).map((m) => m.ply),
       action: 'bot',
     });
-  const positional = bad.filter((m) => m.tags.length === 1 && m.tags[0] === 'positional').map((m) => m.ply);
+  const positional = bad.filter((m) => m.tags.length === 1 && m.tags[0] === 'positional');
   if (positional.length >= 2)
     add(45, {
       title: '계획 세우기',
-      body: `전술 실수는 아니지만 형세를 조금씩 잃은 수가 ${positional.length}번 있었습니다. ${TAG_INFO.positional.tip} 엔진 추천 라인과 비교해 보며 "왜 이 수가 더 좋은지"를 생각해 보세요.`,
-      plies: positional,
+      body: `${list(positional.map((m) => `${label(m)} 대신 ${m.bestSan}`))}처럼 전술 실수는 아니지만 형세를 조금씩 잃은 수가 있었어요. ${TAG_INFO.positional.tip} 각 장면에서 "최선 수가 하는 일"을 읽어 보세요.`,
+      plies: positional.map((m) => m.ply),
       action: 'review',
     });
   if (cands.length === 0) {
