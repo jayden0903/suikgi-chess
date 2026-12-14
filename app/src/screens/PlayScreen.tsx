@@ -46,7 +46,9 @@ function GameView({ g }: { g: ReturnType<typeof useBotGame> }) {
   const [modal, setModal] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setOrientation(c.userColor), [c.userColor, c.bot]);
+  useEffect(() => {
+    setOrientation(c.userColor);
+  }, [c.userColor, c.bot]);
   useEffect(() => {
     if (g.over) setModal(true);
   }, [g.over]);

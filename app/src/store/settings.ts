@@ -15,6 +15,8 @@ export interface Settings {
   lastBotId: string;
   lastColor: 'w' | 'b' | 'random';
   lastTime: string;
+  /** 봇이 생각 시간 없이 바로 두기 */
+  quickBot: boolean;
 }
 
 export const DEPTH_VALUE: Record<Depth, number> = { fast: 10, normal: 14, deep: 18 };
@@ -42,6 +44,7 @@ const DEFAULTS: Settings = {
   lastBotId: 'squirrel',
   lastColor: 'w',
   lastTime: 'none',
+  quickBot: false,
 };
 
 const KEY = 'suikgi:settings';

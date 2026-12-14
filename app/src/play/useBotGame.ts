@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess, type Color, type Move } from 'chess.js';
 import { BOT_TAG, chooseBotMove, say, type Bot } from '../engine/bots';
+import { thinkTime } from '../engine/humanize';
+import { getSettings } from '../store/settings';
 import { engine, isCancel, type AnalysisResult } from '../engine/stockfish';
 import { tryMove, uciToMove } from '../chess/util';
 import { play, playForSan, unlockAudio } from '../chess/sound';
@@ -77,6 +79,8 @@ export function useBotGame(active: boolean) {
   const [hint, setHint] = useState<{ stage: 0 | 1 | 2; uci?: string }>({ stage: 0 });
   const [coach, setCoach] = useState<CoachNote | null>(null);
   const [clock, setClock] = useState<{ w: number; b: number } | null>(null);
+  const clockRef = useRef(clock);
+  clockRef.current = clock;
 
   const game = useRef(new Chess());
   const cfg = useRef<GameConfig | null>(null);
@@ -173,15 +177,29 @@ export function useBotGame(active: boolean) {
     setThinking(true);
     const t0 = Date.now();
     let uci: string;
+    let delay: number;
     try {
-      uci = await chooseBotMove(c.bot, fenAt);
+      const choice = await chooseBotMove(c.bot, fenAt);
+      uci = choice.uci;
+      const last = g.history({ verbose: true }).at(-1);
+      // 사람처럼 생각하는 시간: 오프닝·외길·되잡기는 빠르게, 비슷한 후보가 많으면 오래
+      delay = thinkTime({
+        fen: fenAt,
+        lastMove: last ? { to: last.to, captured: last.captured } : null,
+        move: uci,
+        legalCount: g.moves().length,
+        gap: choice.gap,
+        base: c.bot.tempo,
+        clockMs: clockRef.current ? clockRef.current[g.turn()] : null,
+        incMs: c.time.inc,
+      });
     } catch (e) {
       if (gameId.current === id && g.fen() === fenAt) setThinking(false);
       if (!isCancel(e)) console.error(e);
       return;
     }
-    const minDelay = 300 + Math.random() * 600;
-    if (Date.now() - t0 < minDelay) await sleep(minDelay - (Date.now() - t0));
+    if (getSettings().quickBot) delay = 250 + Math.random() * 350;
+    if (Date.now() - t0 < delay) await sleep(delay - (Date.now() - t0));
     // 그 사이 무르기·종료·재대국이 있었으면 버림
     if (gameId.current !== id || phaseRef.current !== 'playing' || g.fen() !== fenAt) return;
     const m = tryMove(g, uci);

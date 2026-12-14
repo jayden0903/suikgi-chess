@@ -25,6 +25,7 @@ export default function SettingsScreen() {
     ['showBadgesOnBoard', '보드 위에 수 분류 표시', '리뷰에서 둔 칸 옆에 ?? ! 같은 기호'],
     ['sound', '효과음'],
     ['coachMode', '실시간 코칭 기본으로 켜기', '대국 중 둘 때마다 평가'],
+    ['quickBot', '봇이 바로 두기', '끄면 사람처럼 상황에 따라 생각하고 둬요'],
   ];
 
   return (

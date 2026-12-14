@@ -14,9 +14,13 @@ export default function LearnScreen() {
   const [view, setView] = useState<View>({ kind: 'list' });
   const [state, setState] = useState<LearnState>({ lessons: {}, openings: {} });
   const refresh = () => void getLearn().then(setState);
-  useEffect(refresh, [view.kind]);
+  useEffect(() => {
+    refresh();
+  }, [view.kind]);
   // 목록 ↔ 강의 이동 시 맨 위부터
-  useEffect(() => window.scrollTo(0, 0), [view]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
 
   if (view.kind === 'lesson') {
     const l = lessonById(view.id)!;
