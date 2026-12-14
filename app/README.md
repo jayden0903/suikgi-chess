@@ -33,7 +33,7 @@ iOS에서 서비스워커(오프라인/설치)는 **HTTPS**에서만 동작합�
 | `src/engine/maia.ts`, `maia.worker.ts`, `maiaRunner.ts` | Maia(lc0 SE 정책망) 순수 JS 추론, 112평면 입력 인코딩, 웹 워커 실행 |
 | `src/engine/humanize.ts` | 사람다운 생각 시간, 겉보기 자연스러움 점수 |
 | `src/play/useBotGame.ts` | 대국 규칙·비동기 처리 훅(봇 수, 시계, 무르기, 힌트, 실시간 코칭). 늦게 온 결과는 게임·포지션이 같을 때만 반영 |
-| `src/review/analyzeGame.ts` | 리뷰: `analyzePositions`(엔진) → `buildReview`(순수 함수: 분류·원인 태그·설명·요약) |
+| `src/review/analyzeGame.ts` | 리뷰: `analyzePositions`(엔진) → `verifyBigDrops`(승률이 크게 떨어진 수의 앞뒤 국면을 깊이 max(설정+6, 16)으로 재확인) → `buildReview`(순수 함수: 분류·원인 태그·설명·요약) |
 | `src/review/classify.ts` | 분류 경계·종료 포지션 평가의 단일 출처 |
 | `src/review/attempt.ts` | "이 수가 얼마나 좋은가" 판정(실시간 코칭·다시 두기·퍼즐 공용) |
 | `src/review/coach.ts` | 규칙 기반 한국어 코치(수별 설명, 게임 요약, 배울 점) |
@@ -42,7 +42,7 @@ iOS에서 서비스워커(오프라인/설치)는 **HTTPS**에서만 동작합�
 | `src/chess/Board.tsx` | 보드(탭/드래그, 합법수, 이동 애니메이션, 화살표, 분류 배지, 승격 선택) |
 | `src/screens/*` | 대국 / 퍼즐(레이팅·러시·내 실수) / 학습(강의·오프닝, `learn/`) / 리뷰(`review/`) / 분석 / 기록·설정 |
 | `src/learn/*` | 강의(직접 작성 + Lichess 퍼즐 예제, `scripts/learn`), 오프닝 수순·아이디어 |
-| `src/pwa.ts` | 서비스워커 등록·업데이트(대국·리뷰 분석 중엔 새로고침 미룸) |
+| `src/pwa.ts` | 서비스워커 등록·업데이트(대국·리뷰 분석·퍼즐 러시 중엔 새로고침하지 않고 '새 버전' 버튼만) |
 | `scripts/calibrate`, `scripts/maia` | 봇 레이팅 측정(사람 대국 데이터), Maia 가중치 변환·검증 |
 | `src/store/db.ts` | IndexedDB(게임·리뷰·퍼즐) — 모든 목록 쓰기는 원자적 `update()` |
 | `src/stats/computeStats.ts` | 누적 통계(순수 함수) |
