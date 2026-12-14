@@ -26,7 +26,7 @@ import { buildLessons, explainMove, summarize, type ExplainExtra } from './coach
 import { bucket, clsFromLoss, mateFor, terminalScore } from './classify';
 import { BAD_CLS, CLS_ORDER, type Cls, type GameReview, type MoveReview, type Phase, type SideSummary, type Tag } from './types';
 
-export const REVIEW_VERSION = 13;
+export const REVIEW_VERSION = 14;
 
 export type AnalyzeFn = (fen: string, depth: number) => Promise<AnalysisResult>;
 
@@ -204,7 +204,8 @@ function reviewMove(i: number, moves: Move[], pos: PosInfo[], prev: MoveReview |
     const hp = hangingPiece(m.after, mover);
     const desperado = !!th && th.square === m.from && hp?.square === m.to;
     if (desperado && m.captured) extra.desperado = { piece: m.piece, captured: m.captured };
-    else if (hp && !threatenedSquares(m.before, mover).has(hp.square)) {
+    // 공격받던 기물을 어쩔 수 없이 옮기다 다른 기물을 내준 것은 희생이 아님
+    else if (hp && !(th && th.square === m.from && !m.captured) && !threatenedSquares(m.before, mover).has(hp.square)) {
       const net = VALUE[hp.piece] - (m.captured ? VALUE[m.captured] : 0);
       if (net >= 2 && winAfter >= 0.55 && (wSecond ?? winBefore) < 0.9 && winBefore < 0.95) {
         cls = 'brilliant';

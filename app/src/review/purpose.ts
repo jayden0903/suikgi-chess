@@ -80,7 +80,8 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
     let ksq: Square | null = null;
     for (const row of b0.board()) for (const p of row) if (p && p.type === 'k' && p.color === me) ksq = p.square;
     const checkers = ksq ? b0.attackers(ksq, opp) : [];
-    if (m.captured && checkers.includes(m.to as Square)) parts.push(`체크한 ${josa(PIECE_KO[m.captured], '을를')} 잡아요`);
+    const epSq = m.isEnPassant() ? ((m.to[0] + m.from[1]) as Square) : null;
+    if (m.captured && (checkers.includes(m.to as Square) || (epSq && checkers.includes(epSq)))) parts.push(`체크한 ${josa(PIECE_KO[m.captured], '을를')} 잡아요`);
     else if (m.piece === 'k' && m.captured) parts.push(`킹이 ${josa(PIECE_KO[m.captured], '을를')} 잡으며 체크를 피해요`);
     else if (m.piece === 'k') parts.push('킹을 안전한 칸으로 피해요');
     else parts.push('사이를 막아 체크를 피해요');
@@ -95,9 +96,15 @@ export function describeMove(fen: string, pv: string[], len: number, mateIn?: nu
     const recapture = c.attackers(m.to as Square, opp).length > 0;
     // 되잡기: 상대가 방금 잡은 칸에서, 상대가 잡은 것보다 비싸지 않은 기물을 잡아 교환을 마무리
     if (retake && m.to === retake.sq && VALUE[m.captured] <= retake.value) parts.push(`${josa(cap, '을를')} 되잡아요`);
-    else if (threat && threat.square === m.from) parts.push(`공격받던 ${josa(PIECE_KO[threat.piece], '이가')} ${josa(cap, '을를')} 잡으며 빠져나와요`);
+    else if (threat && threat.square === m.from)
+      parts.push(
+        recapture && VALUE[m.piece] > VALUE[m.captured]
+          ? `어차피 잡힐 ${josa(PIECE_KO[threat.piece], '으로로')} ${josa(cap, '이가')}라도 잡아요`.replace('가라도', '라도')
+          : `공격받던 ${josa(PIECE_KO[threat.piece], '이가')} ${josa(cap, '을를')} 잡으며 빠져나와요`,
+      );
     else if (attackerOfThreat) parts.push(`${josa(PIECE_KO[threat!.piece], '을를')} 노리던 ${josa(cap, '을를')} 잡아요`);
-    else if (!recapture) parts.push(`공짜 ${josa(cap, '을를')} 잡아요`);
+    else if (!recapture && gain >= VALUE[m.captured] - 0.5) parts.push(`공짜 ${josa(cap, '을를')} 잡아요`);
+    else if (!recapture) parts.push(`${josa(cap, '을를')} 잡아요`);
     else if (VALUE[m.captured] > VALUE[m.piece]) parts.push(`${piece}보다 비싼 ${josa(cap, '을를')} 잡아 이득을 봐요`);
     else if (VALUE[m.captured] === VALUE[m.piece]) parts.push(`${josa(cap, '을를')} 잡아 맞바꿔요`);
     else parts.push(gain >= 1 ? `${josa(cap, '을를')} 잡아 물질 이득을 봐요` : `${josa(cap, '을를')} 잡아요`);
@@ -180,7 +187,8 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
       if (!atk) continue;
       const defB = before.attackers(p.square, me).length;
       const defA = c.attackers(p.square, me).length;
-      if (defA > defB && defB < atk) return `공격받는 ${p.square} ${josa(PIECE_KO[p.type], '을를')} 지켜요`;
+      const cheapest = Math.min(...c.attackers(p.square, opp).map((a) => VALUE[c.get(a)!.type] || 100));
+      if (defA > defB && defB < atk && defA >= atk && cheapest >= VALUE[p.type]) return `공격받는 ${p.square} ${josa(PIECE_KO[p.type], '을를')} 지켜요`;
     }
   // 상대 킹 주변 칸을 더 많이 노리게 됨(공격 준비)
   const ksq = (() => {
@@ -203,7 +211,7 @@ function quietPurpose(fen: string, c: Chess, m: Move, me: Color, opp: Color, gai
     };
     if (ring(c) - ring(before) >= 2) return '상대 킹 주변을 노려요';
   }
-  if (m.piece === 'r') {
+  if (m.piece === 'r' && m.from[0] !== m.to[0]) {
     const file = m.to[0];
     let mine = 0,
       theirs = 0;

@@ -13,6 +13,7 @@ import { play, playForSan, unlockAudio } from '../chess/sound';
 import { newId, saveGame, type Result } from '../store/db';
 import { judgeMove } from '../review/attempt';
 import { describeMove } from '../review/purpose';
+import { VALUE } from '../chess/util';
 
 const BAD = ['inaccuracy', 'mistake', 'blunder', 'miss'];
 import type { Cls } from '../review/types';
@@ -260,7 +261,10 @@ export function useBotGame(active: boolean) {
         if (BAD.includes(j.cls)) {
           const [a, b] = await Promise.all([quick(fenBefore), j.fenAfter ? quick(j.fenAfter).catch(() => null) : null]);
           if (gameId.current !== id) return;
-          if (a.lines[0]?.pv.length && j.bestUci !== uci) why = describeMove(fenBefore, a.lines[0].pv, 4).text;
+          const hist = game.current.history({ verbose: true });
+          const prevMv = hist[ply - 2];
+          const retake = prevMv?.captured ? { sq: prevMv.to, value: VALUE[prevMv.captured] } : undefined;
+          if (a.lines[0]?.pv.length && j.bestUci !== uci) why = describeMove(fenBefore, a.lines[0].pv, 4, undefined, retake).text;
           if (b?.lines[0]?.pv.length) {
             const rw = describeMove(j.fenAfter, b.lines[0].pv, 4).text;
             if (/잡아|노려|포크|체크|메이트|승격/.test(rw)) replyWhy = rw;

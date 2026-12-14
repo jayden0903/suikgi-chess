@@ -5,7 +5,8 @@
 import { useSyncExternalStore } from 'react';
 
 let ready = false;
-let busy = false;
+/** 새로고침하면 안 되는 이유들(대국 중, 리뷰 분석 중 등) */
+const busyKeys = new Set<string>();
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const reload = () => window.location.reload();
@@ -19,13 +20,15 @@ export function initPwa() {
       return;
     }
     ready = true;
-    if (!busy) reload();
+    if (!busyKeys.size) reload();
     else emit();
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
       .then((reg) => {
+        // 강력 새로고침 뒤에는 controller가 없어도 이미 설치된 서비스워커가 있으면 다음 교체는 '업데이트'
+        if (reg.active) hadController = true;
         const check = () => void reg.update().catch(() => {});
         setInterval(check, 30 * 60 * 1000);
         document.addEventListener('visibilitychange', () => {
@@ -36,10 +39,11 @@ export function initPwa() {
   });
 }
 
-/** 대국처럼 새로고침되면 안 되는 상태 표시. 끝나면 미뤄 둔 업데이트 적용 */
-export function setBusy(v: boolean) {
-  busy = v;
-  if (!v && ready) reload();
+/** 새로고침되면 안 되는 상태 표시(key별). 모두 풀리면 미뤄 둔 업데이트 적용 */
+export function setBusy(v: boolean, key = 'play') {
+  if (v) busyKeys.add(key);
+  else busyKeys.delete(key);
+  if (!busyKeys.size && ready) reload();
 }
 
 export function useUpdateReady(): { ready: boolean; apply: () => void } {

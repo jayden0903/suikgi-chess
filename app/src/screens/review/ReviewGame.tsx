@@ -11,6 +11,7 @@ import { formatScore } from '../../review/winprob';
 import { josa, moveLabel, uciToMove } from '../../chess/util';
 import { play, playForSan } from '../../chess/sound';
 import { getGame, getPositions, getReview, savePositions, saveReview, type GameRecord } from '../../store/db';
+import { setBusy } from '../../pwa';
 import { DEPTH_VALUE, useSettings } from '../../store/settings';
 import { useNav } from '../../nav';
 import { EvalBar, EvalGraph, Progress } from '../../ui/widgets';
@@ -53,6 +54,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     const live = () => alive.current && runId.current === my;
     setError('');
     setProgress({ done: 0, total: r.plies + 1 });
+    setBusy(true, 'review'); // 분석 중에는 앱 업데이트로 새로고침하지 않음
     try {
       const cached = await getPositions<PosInfo>(r.id, depth).catch(() => undefined);
       const res = await analyzeGame(r.pgn, {
@@ -74,6 +76,8 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
       console.error(e);
       setError('분석 중 오류가 났어요: ' + (e as Error).message);
       setProgress(null);
+    } finally {
+      if (runId.current === my) setBusy(false, 'review');
     }
   }, []);
 
@@ -95,6 +99,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
       live = false;
       alive.current = false;
       runId.current++;
+      setBusy(false, 'review');
       engine.cancel(REVIEW_TAG);
       engine.cancel(RETRY_TAG);
     };

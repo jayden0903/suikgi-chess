@@ -282,7 +282,7 @@ async function maiaMove(cfg: Extract<BotCfg, { kind: 'maia' }>, fen: string, leg
       const c = new Chess(fen);
       c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: (uci[4] as 'q') || undefined });
       const a = c.isGameOver() ? null : await engine.analyze(c.fen(), { depth: Math.max(1, cfg.check.depth - 1), multipv: 1, limitElo: null, priority: 10, tag: BOT_TAG });
-      const v = c.isCheckmate() ? 100000 : a?.lines[0] ? moverCp(a.lines[0].score, wtm) : best;
+      const v = c.isCheckmate() ? 100000 : c.isGameOver() ? 0 : a?.lines[0] ? moverCp(a.lines[0].score, wtm) : best;
       loss = best - v;
     }
     if (loss > cfg.check.margin && rnd() < cfg.check.prob) return { uci: r.lines[vals.indexOf(best)].uci, gap };

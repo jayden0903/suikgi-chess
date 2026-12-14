@@ -232,4 +232,25 @@ describe('리뷰 파이프라인(실제 엔진)', () => {
     // 다른 기보(국면 불일치)면 캐시를 쓰지 않음
     await expect(analyzeGame('[Result "*"]\n\n1. d4 d5 *', { depth: DEPTH, userColor: 'w', analyze: () => Promise.reject(new Error('x')), cached: saved })).rejects.toThrow();
   }, 120_000);
+
+  describe('2차 리뷰 회귀', () => {
+    it('공격받은 퀸이 어쩔 수 없이 피하다 나이트를 내준 것은 묘수가 아님', async () => {
+      const r = await analyzeGame('[FEN "3rr1k1/5ppp/8/bb6/3N4/2p5/P2Q1PPP/R2K3R w - - 0 1"]\n[SetUp "1"]\n[Result "*"]\n\n1. Qg5 *', { depth: DEPTH, userColor: 'w', analyze });
+      expect(r.moves[0].cls).not.toBe('brilliant');
+    });
+    it('되잡히는 데스페라도는 "빠져나와요"가 아님, 되잡히지 않아도 물질이 돌아오면 "공짜"가 아님', () => {
+      const t = describeMove('rnbqkb1r/ppp2ppp/3p1n2/4N3/8/8/PPPP1PPP/RNBQKB1R w KQkq - 0 4', ['e5f7', 'e8f7'], 4).text;
+      expect(t).not.toMatch(/빠져나와요/);
+      expect(t).toMatch(/어차피 잡힐 나이트로 폰이라도 잡아요/);
+      const free = describeMove('4k3/8/8/8/8/4p3/8/5K2 w - - 0 2', ['f1e1'], 1).text;
+      expect(free).not.toMatch(/공짜/);
+    });
+    it('여전히 잃는 기물을 "지켜요"라고 하지 않음, 앙파상으로 체크한 폰 잡기', () => {
+      expect(describeMove('6k1/8/8/8/1p6/2N5/8/3Q2K1 w - - 0 1', ['d1d3'], 1).text).not.toMatch(/c3 나이트를 지켜요/);
+      expect(describeMove('8/8/8/3pP3/4K3/8/8/7k w - d6 0 2', ['e5d6'], 1).text).toMatch(/체크한 폰을 잡아요/);
+    });
+    it('같은 줄 안에서 움직인 룩은 "열린 줄을 차지"가 아님', () => {
+      expect(describeMove('6k1/8/8/8/8/8/8/3R2K1 w - - 0 1', ['d1d4'], 1).text).not.toMatch(/열린 줄/);
+    });
+  });
 });
