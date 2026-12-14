@@ -100,6 +100,16 @@ export function explainMove(m: MoveReview, x: ExplainExtra): { title: string; he
   return { title, headline, notes, facts: buildFacts(m, x) };
 }
 
+const sanKey = (s?: string) => (s ?? '').replace(/[+#!?]/g, '');
+/** '무방비' 설명이 보여줄 수순과 맞는가: 바로 잡히는 경우는 엔진 응수가 그 잡기이고, 실제로 2점 이상 잃어야 함 */
+function hangingConsistent(m: MoveReview, x: ExplainExtra): boolean {
+  const lp = x.lostPiece;
+  if (!lp) return false;
+  if ((x.lineLoss ?? 2) < 2) return false;
+  if ((lp.ply ?? 1) <= 1) return sanKey(lp.san) === sanKey(m.replyLine[0]);
+  return true;
+}
+
 function badNotes(m: MoveReview, x: ExplainExtra): string[] {
   const out: string[] = [];
   const best = m.bestSan ?? '';
@@ -109,7 +119,7 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
     const prev = x.prevSan ? `상대의 직전 수 ${josa(x.prevSan, '은는')} 실수였어요` : '상대가 직전에 실수했어요';
     out.push(`${prev}. 응징하는 수는 ${best}${why ? ` — ${why}${gainText(x.bestWhy)}` : ''}. 이 기회를 놓쳤어요.`);
   }
-  const threatLost = x.ignoredThreat && x.lostPiece && x.lostPiece.piece === x.ignoredThreat.piece && (x.lostPiece.ply ?? 1) <= 1;
+  const threatLost = x.ignoredThreat && x.lostPiece && x.lostPiece.piece === x.ignoredThreat.piece && (x.lostPiece.ply ?? 1) <= 1 && hangingConsistent(m, x);
   if (x.ignoredThreat && !t.has('allowedMate'))
     out.push(
       `${x.ignoredThreat.square}의 ${josa(PIECE_KO[x.ignoredThreat.piece], '이가')} 이미 공격받고 있었는데 피하거나 지키지 않았어요${
@@ -124,7 +134,7 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
     const line = m.bestLine.slice(0, Math.min(7, x.mateIn * 2 - 1));
     out.push(`${x.mateIn}수 메이트가 있었어요: ${formatLine(m.fenBefore, line)}`);
   }
-  if (t.has('hanging') && x.lostPiece && !threatLost) {
+  if (t.has('hanging') && x.lostPiece && !threatLost && hangingConsistent(m, x)) {
     const lp = x.lostPiece;
     if (!lp.ply || lp.ply <= 1)
       out.push(`${josa(PIECE_KO[lp.piece], '이가')} 무방비가 됐어요. 상대가 바로 ${josa(moveLabel(m.fenAfter, lp.san), '으로로')} 잡을 수 있어요.`);
@@ -139,12 +149,13 @@ function badNotes(m: MoveReview, x: ExplainExtra): string[] {
   else if (t.has('missedWin') && x.winPiece) out.push(`${josa(best, '으로로')} ${josa(PIECE_KO[x.winPiece.piece], '을를')} 얻을 수 있었어요.`);
   for (const tag of ['earlyQueen', 'kingWalk', 'fPawn'] as Tag[]) if (t.has(tag)) out.push(TAG_INFO[tag].tip);
   // "이대로 두면 어떻게 되나": 상대 최선 진행 + 물질 손해 + 승률 변화(메이트 허용·수순을 이미 보여준 경우 제외)
-  const lineShown = t.has('allowedMate') || (t.has('hanging') && (x.lostPiece?.ply ?? 1) > 1);
+  const lineShown = t.has('allowedMate') || (t.has('hanging') && (x.lostPiece?.ply ?? 1) > 1 && hangingConsistent(m, x));
   if (!lineShown && m.replyLine.length) {
     const loss = x.lineLoss ?? 0;
     const what = loss >= 1 ? `${materialKo(loss)} 손해예요` : loss <= -1 ? `${materialKo(-loss)} 이득이지만 형세는 나빠져요` : '물질은 같아도 형세가 나빠져요';
     const rw = x.replyWhy?.text ?? '';
-    const sharp = /잡아|노려|포크|체크|메이트|승격|피해요|막아요/.test(rw) && !/더 활발한|전개|중앙/.test(rw);
+    // 단순한 체크 대응(킹 피하기·사이 막기)은 당연한 수라 말하지 않음
+    const sharp = /잡아|노려|포크|체크|메이트|승격|피해요|막아요/.test(rw) && !/더 활발한|더 좋은 자리|전개|중앙/.test(rw) && !/^(킹을 안전한 칸으로 피해요|사이를 막아 체크를 피해요)$/.test(rw);
     // 바로 위에서 같은 수(무방비 기물을 잡는 수)를 이미 말했으면 생략
     const said = [x.lostPiece?.san].filter(Boolean).some((sn) => sn!.replace(/[+#]/g, '') === (m.replyLine[0] ?? '').replace(/[+#]/g, ''));
     const intro = sharp && !said && m.replyLine[0] ? `상대는 ${josa(m.replyLine[0], '으로로')} ${rw}. ` : '';
@@ -351,8 +362,8 @@ export function buildFacts(m: MoveReview, x: ExplainExtra): Fact[] {
         f.push({ k: '원인', text: `${x.allowedMateIn}수 메이트 허용`, tone: 'bad', line: { src: 'reply', len: Math.min(x.allowedMateIn * 2 - 1, m.replyLine.length) } });
       if (t.has('missedMate') && x.mateIn)
         f.push({ k: '원인', text: `${x.mateIn}수 메이트를 놓침`, tone: 'bad', line: { src: 'best', len: Math.min(x.mateIn * 2 - 1, m.bestLine.length) } });
-      const threatLostF = x.ignoredThreat && x.lostPiece && x.lostPiece.piece === x.ignoredThreat.piece && (x.lostPiece.ply ?? 1) <= 1;
-      if (t.has('hanging') && x.lostPiece && !threatLostF)
+      const threatLostF = x.ignoredThreat && x.lostPiece && x.lostPiece.piece === x.ignoredThreat.piece && (x.lostPiece.ply ?? 1) <= 1 && hangingConsistent(m, x);
+      if (t.has('hanging') && x.lostPiece && !threatLostF && hangingConsistent(m, x))
         f.push({ k: '원인', text: `${PIECE_KO[x.lostPiece.piece]} 무방비`, tone: 'bad', line: { src: 'reply', len: Math.min(x.lostPiece.ply ?? 1, m.replyLine.length) } });
       if (x.bestWhy?.text) {
         /* 최선 항목에 포함 */
