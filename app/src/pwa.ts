@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 
 let ready = false;
+let registration: ServiceWorkerRegistration | null = null;
 /** 새로고침하면 안 되는 이유들(대국 중, 리뷰 분석 중 등) */
 const busyKeys = new Set<string>();
 const subs = new Set<() => void>();
@@ -28,6 +29,7 @@ export function initPwa() {
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
       .then((reg) => {
         // 강력 새로고침 뒤에는 controller가 없어도 이미 설치된 서비스워커가 있으면 다음 교체는 '업데이트'
+        registration = reg;
         if (reg.active) hadController = true;
         const check = () => void reg.update().catch(() => {});
         setInterval(check, 30 * 60 * 1000);
@@ -54,6 +56,18 @@ export function useUpdateReady(): { ready: boolean; apply: () => void } {
     () => ready,
   );
   return { ready: r, apply: reload };
+}
+
+/** 설정 화면의 '업데이트 확인': 새 버전이 있으면 받는 중(받고 나면 저절로 새로고침), 없으면 최신 */
+export async function checkForUpdate(): Promise<'latest' | 'updating' | 'ready' | 'offline'> {
+  if (ready) return 'ready';
+  if (!registration) return 'latest';
+  try {
+    await registration.update();
+  } catch {
+    return 'offline';
+  }
+  return registration.installing || registration.waiting ? 'updating' : 'latest';
 }
 
 /** 빌드 버전(설정 화면 표시용) */

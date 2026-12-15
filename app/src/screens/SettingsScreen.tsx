@@ -1,4 +1,4 @@
-import { BUILD } from '../pwa';
+import { BUILD, checkForUpdate, useUpdateReady } from '../pwa';
 import { useRef, useState } from 'react';
 import { BOARD_THEMES, DEPTH_LABEL, updateSettings, useSettings, type BoardTheme, type Depth } from '../store/settings';
 import { clearAll, exportAll, importAll } from '../store/db';
@@ -9,8 +9,23 @@ export default function SettingsScreen({ onBack }: { onBack: () => void }) {
   const s = useSettings();
   const [msg, setMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
-  const standalone =
-    window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+  const [upd, setUpd] = useState<'' | 'checking' | 'latest' | 'updating' | 'offline'>('');
+  const updReady = useUpdateReady();
+  async function onCheck() {
+    setUpd('checking');
+    const r = await checkForUpdate();
+    if (r === 'ready') return updReady.apply();
+    setUpd(r);
+  }
+  const updMsg =
+    upd === 'latest'
+      ? '지금 최신 버전이에요.'
+      : upd === 'updating'
+        ? '새 버전을 받는 중이에요. 다 받으면 저절로 다시 열려요.'
+        : upd === 'offline'
+          ? '인터넷에 연결되지 않아 확인하지 못했어요.'
+          : '';
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 
   async function doExport() {
     const blob = new Blob([await exportAll()], { type: 'application/json' });
@@ -142,16 +157,24 @@ export default function SettingsScreen({ onBack }: { onBack: () => void }) {
       <div className="card">
         <h3>정보</h3>
         <p className="small">
-          <b>수읽기</b>는 무제한 게임 리뷰 체스 코치예요. 수 분류는 한 수로 잃은 기대 점수(승률)로 정해요: 최선 0 · 훌륭함 2% 미만 · 좋음 5% 미만 · 부정확 10% 미만 · 실수 20%
-          미만 · 블런더 20% 이상.
+          <b>수읽기</b>는 무제한 게임 리뷰 체스 코치예요. 수 분류는 한 수로 잃은 기대 점수(승률)로 정해요: 최선 0 · 훌륭함 2% 미만 · 좋음 5% 미만 · 부정확 10% 미만 · 실수 20% 미만
+          · 블런더 20% 이상.
         </p>
         <p className="muted tiny" style={{ marginTop: 8 }}>
-          엔진 Stockfish 19(GPLv3, stockfish.js lite WASM · 소스 github.com/official-stockfish/Stockfish, github.com/nmrugg/stockfish.js) · 규칙 chess.js(BSD-2) ·
-          기물 그림 Colin M.L. Burnett(GPLv2+/BSD/GFDL) · 봇 신경망 Maia(CSSLab, GPLv3, github.com/CSSLab/maia-chess) · 퍼즐 Lichess 퍼즐 DB(CC0). chess.com과 관련 없는 독립 앱이에요.
+          엔진 Stockfish 19(GPLv3, stockfish.js lite WASM · 소스 github.com/official-stockfish/Stockfish, github.com/nmrugg/stockfish.js) · 규칙 chess.js(BSD-2) · 기물 그림 Colin
+          M.L. Burnett(GPLv2+/BSD/GFDL) · 봇 신경망 Maia(CSSLab, GPLv3, github.com/CSSLab/maia-chess) · 퍼즐 Lichess 퍼즐 DB(CC0). chess.com과 관련 없는 독립 앱이에요.
         </p>
-        <p className="muted tiny" style={{ marginTop: 8 }}>
-          버전 {BUILD}
-        </p>
+        <div className="ver-row">
+          <span className="muted tiny">버전 {BUILD}</span>
+          <button className="btn sm" disabled={upd === 'checking' || upd === 'updating'} onClick={onCheck}>
+            {upd === 'checking' ? '확인 중…' : '업데이트 확인'}
+          </button>
+        </div>
+        {updMsg && (
+          <p className="small" style={{ marginTop: 6 }}>
+            {updMsg}
+          </p>
+        )}
       </div>
     </div>
   );

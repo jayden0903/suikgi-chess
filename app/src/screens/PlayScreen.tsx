@@ -307,33 +307,36 @@ function SetupView({ onStart }: { onStart: ReturnType<typeof useBotGame>['start'
       </div>
       <div className="setup-panel">
         <div className="hero">
-          <Avatar spec={bot.avatar} size={76} ring />
+          <Avatar spec={bot.avatar} size={64} ring />
           <div>
             <h1>
               {bot.name}
               <span className="elo">{bot.id === 'engine' ? '최강' : bot.elo}</span>
             </h1>
+            <p>
+              <b className="hero-group">{bot.group}</b> {bot.desc}
+            </p>
             <p className="hero-say">{bot.talk.start[0]}</p>
-            <p>{bot.desc}</p>
           </div>
         </div>
-        <div className="bot-grid" role="listbox" aria-label="상대 선택">
-          {BOTS.map((b) => (
-            <button key={b.id} role="option" aria-selected={b.id === bot.id} className={'bot' + (b.id === bot.id ? ' on' : '')} onClick={() => setBot(b)}>
-              <Avatar spec={b.avatar} size={40} />
-              <span className="bot-text">
-                <span className="bot-name">{b.name}</span>
-                <span className="bot-meta">
-                  {b.group} · {b.id === 'engine' ? '최강' : b.elo}
+        <div className="setup-sec">
+          <span className="sec-label">상대</span>
+          <div className="bot-grid" role="listbox" aria-label="상대 선택">
+            {BOTS.map((b) => (
+              <button key={b.id} role="option" aria-selected={b.id === bot.id} className={'bot' + (b.id === bot.id ? ' on' : '')} onClick={() => setBot(b)}>
+                <Avatar spec={b.avatar} size={40} />
+                <span className="bot-text">
+                  <span className="bot-name">{b.name}</span>
+                  <span className="bot-meta">{b.id === 'engine' ? '최강' : b.elo}</span>
                 </span>
-              </span>
-            </button>
-          ))}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="card opts">
-          <div className="opt">
-            <span className="opt-label">내 색</span>
-            <div className="seg">
+        <div className="setup-sec opts">
+          <div className="opt-sec">
+            <span className="sec-label">내 색</span>
+            <div className="seg full">
               {(
                 [
                   ['w', '백'],
@@ -342,14 +345,15 @@ function SetupView({ onStart }: { onStart: ReturnType<typeof useBotGame>['start'
                 ] as const
               ).map(([v, l]) => (
                 <button key={v} className={color === v ? 'on' : ''} onClick={() => setColor(v)}>
+                  {v !== 'random' && <span className={'pc-dot ' + v} />}
                   {l}
                 </button>
               ))}
             </div>
           </div>
-          <div className="opt">
-            <span className="opt-label">시간</span>
-            <div className="chips">
+          <div className="opt-sec">
+            <span className="sec-label">시간</span>
+            <div className="chips grid3">
               {TIME_CONTROLS.map((t) => (
                 <button key={t.key} className={'chip' + (timeKey === t.key ? ' on' : '')} onClick={() => setTimeKey(t.key)}>
                   {t.label}
