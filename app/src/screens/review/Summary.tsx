@@ -4,6 +4,7 @@ import { CLS_INFO, CLS_ORDER, type GameReview } from '../../review/types';
 import { sideName } from '../../chess/util';
 import { ClsIcon } from '../../ui/widgets';
 import { IconPlayFill } from '../../ui/icons';
+import Avatar, { COACH_AVATAR } from '../../ui/Avatar';
 import { estimateRating } from '../../review/winprob';
 
 export function gradeClass(v: number) {
@@ -65,16 +66,19 @@ export default function Summary(p: {
   return (
     <>
       <div className="rv-panel m-first">
+        <div className="rv-sec coach-say">
+          <Avatar spec={COACH_AVATAR} size={40} />
+          <div className="bubble">
+            <p>{review.summary}</p>
+            {review.opening && <p className="tiny muted">{review.opening}</p>}
+          </div>
+        </div>
         <div className="rv-sec">
           <div className="sum-players">
             {player('w')}
             <span className="sum-mid">정확도</span>
             {player('b')}
           </div>
-        </div>
-        <div className="rv-sec">
-          <p className="small">{review.summary}</p>
-          {review.opening && <p className="tiny muted" style={{ marginTop: 4 }}>{review.opening}</p>}
         </div>
         <button className="btn primary next-btn desk-only" onClick={p.onStart}>
           <IconPlayFill size={16} /> 리뷰 시작

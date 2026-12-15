@@ -3,6 +3,7 @@ import { BAD_CLS, CLS_INFO, type Fact, type GameReview, type MoveReview } from '
 import { formatScore } from '../../review/winprob';
 import { moveLabel, sideName } from '../../chess/util';
 import { ClsIcon } from '../../ui/widgets';
+import Avatar, { COACH_AVATAR } from '../../ui/Avatar';
 import { IconAnalysis, IconArrow, IconPause, IconPlay, IconPlayFill, IconRetry } from '../../ui/icons';
 import type { LineSrc, Mode } from './ReviewGame';
 
@@ -83,10 +84,9 @@ export default function MovesPanel(p: {
   nextBad?: number;
   onPlayFrom: (m: MoveReview) => void;
   onAnalyze: () => void;
-  onNext: () => void;
-  playing: boolean;
-  atEnd: boolean;
   graph: ReactNode;
+  /** PC: 넘기기 버튼 줄(폰은 화면 아래 고정 바) */
+  controls: ReactNode;
 }) {
   const { review, ply, mode } = p;
   const m = ply > 0 ? review.moves[ply - 1] : null;
@@ -108,9 +108,13 @@ export default function MovesPanel(p: {
       <div className="rv-panel m-first">
         <div className="rv-sec">
           {!m ? (
-            <div className="stack" style={{ gap: 6 }}>
-              <b>시작 포지션</b>
-              <p className="muted small">다음을 누르면 평범한 수는 빠르게 넘기고 짚어볼 수에서 멈춥니다.</p>
+            <div className="coach-say">
+              <Avatar spec={COACH_AVATAR} size={40} />
+              <p className="small">
+                <b>시작 포지션</b>
+                <br />
+                <span className="muted">다음을 누르면 평범한 수는 빠르게 넘기고, 짚어볼 수에서 멈춰 설명해 줄게요.</span>
+              </p>
             </div>
           ) : mode.kind === 'retry' ? (
             <div className="stack" style={{ gap: 8 }}>
@@ -140,13 +144,13 @@ export default function MovesPanel(p: {
             </div>
           ) : (
             <>
-              <div className="mv-head">
-                <ClsIcon cls={m.cls} size={32} />
+              <div className="mv-head band" style={{ background: CLS_INFO[m.cls].color + '22' }}>
+                <ClsIcon cls={m.cls} size={34} />
                 <div className="t">
-                  <b>{moveLabel(m.fenBefore, m.san)}</b>
-                  <span className="cls-name" style={{ color: CLS_INFO[m.cls].color }}>
-                    {CLS_INFO[m.cls].ko}
-                  </span>
+                  <b>
+                    {moveLabel(m.fenBefore, m.san)} <span style={{ color: CLS_INFO[m.cls].color }}>{CLS_INFO[m.cls].ko}</span>
+                  </b>
+                  <span className="muted tiny">{CLS_INFO[m.cls].desc}</span>
                 </div>
                 <span className="ev">{formatScore(m.evalAfter)}</span>
               </div>
@@ -184,21 +188,7 @@ export default function MovesPanel(p: {
             )}
           </div>
         )}
-        {mode.kind !== 'retry' && (
-          <button className="btn primary next-btn mv-next" onClick={p.onNext}>
-            {p.playing ? (
-              <>
-                <IconPause size={18} /> 멈춤
-              </>
-            ) : p.atEnd ? (
-              <>처음부터 다시</>
-            ) : (
-              <>
-                다음 <IconPlayFill size={16} />
-              </>
-            )}
-          </button>
-        )}
+        {mode.kind !== 'retry' && <div className="rv-sec desk-only">{p.controls}</div>}
       </div>
 
       <div className="rv-panel">

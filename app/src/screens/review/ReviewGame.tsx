@@ -81,6 +81,12 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
     }
   }, []);
 
+  // 폰: 리뷰를 보는 동안 아래 탭을 숨기고 화면 전체를 리뷰에 씀(뒤로 버튼으로 나감)
+  useEffect(() => {
+    document.body.classList.add('immersive');
+    return () => document.body.classList.remove('immersive');
+  }, []);
+
   useEffect(() => {
     alive.current = true;
     let live = true;
@@ -204,11 +210,14 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
       setMode({ ...mode, auto: false });
       return;
     }
-    const t = setTimeout(() => {
-      const nxt = lineData.sans[mode.idx];
-      if (nxt) playForSan(nxt);
-      setMode({ ...mode, idx: mode.idx + 1 });
-    }, mode.idx === 0 ? 300 : 900);
+    const t = setTimeout(
+      () => {
+        const nxt = lineData.sans[mode.idx];
+        if (nxt) playForSan(nxt);
+        setMode({ ...mode, idx: mode.idx + 1 });
+      },
+      mode.idx === 0 ? 300 : 900,
+    );
     return () => clearTimeout(t);
   }, [mode, lineData]);
 
@@ -284,7 +293,12 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
       </div>
     );
   if (!rec) return <div className="page muted">불러오는 중…</div>;
-  if (!parsed) return <div className="page"><div className="error">이 게임의 기보를 읽을 수 없어요.</div></div>;
+  if (!parsed)
+    return (
+      <div className="page">
+        <div className="error">이 게임의 기보를 읽을 수 없어요.</div>
+      </div>
+    );
 
   // 보드 상태
   let fen = ply === 0 ? parsed.startFen : parsed.moves[ply - 1].after;
@@ -339,7 +353,17 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
         <IconPrev />
       </button>
       <button className={'btn play' + (playing ? ' on' : '')} onClick={playNext} aria-label={playing ? '멈춤' : '다음 짚어볼 수까지 재생'}>
-        {playing ? <IconPause /> : <IconPlayFill />}
+        {playing ? (
+          <>
+            <IconPause size={20} /> 멈춤
+          </>
+        ) : ply >= n ? (
+          '처음부터'
+        ) : (
+          <>
+            다음 <IconPlayFill size={16} />
+          </>
+        )}
       </button>
       <button className="btn" onClick={() => jump(ply + 1)} aria-label="다음 수">
         <IconNext />
@@ -356,7 +380,7 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
   };
 
   return (
-    <div className="review-page">
+    <div className={'review-page rv-game ' + (view === 'summary' && review ? 'is-report' : 'is-moves')}>
       <header className="rv-head">
         <button className="icon-btn" onClick={() => nav.go('review', { gameId: null })} aria-label="게임 목록">
           <IconPrev size={22} />
@@ -401,7 +425,10 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
               <b>{mode.src === 'reply' ? '이대로 두면' : '최선 진행'}</b>
               <span className="num">
                 {mode.idx === 0 ? (mode.src === 'reply' ? `${move?.san} 직후` : '실수 전 장면') : moveLabel(lineData.fens[mode.idx - 1], lineData.sans[mode.idx - 1])}
-                <span className="dim"> · {mode.idx}/{lineData.sans.length}</span>
+                <span className="dim">
+                  {' '}
+                  · {mode.idx}/{lineData.sans.length}
+                </span>
               </span>
               <button className="icon-btn" aria-label={mode.auto ? '멈춤' : '재생'} onClick={() => setLine(mode.idx >= lineData.sans.length ? 0 : mode.idx, mode.src, !mode.auto)}>
                 {mode.auto ? <IconPause size={18} /> : <IconPlayFill size={18} />}
@@ -431,7 +458,6 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
             {accOf(orientation) && <span className="acc-chip">{accOf(orientation)}</span>}
           </div>
           {review && <MoveStrip review={review} ply={ply} go={jump} />}
-          <div className="desk-only">{controls}</div>
         </div>
 
         <aside className="side">
@@ -478,11 +504,9 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
                 setLine={setLine}
                 go={jump}
                 nextBad={nextBad}
-                onNext={playNext}
-                playing={playing}
-                atEnd={ply >= n}
                 onPlayFrom={playFromHere}
                 onAnalyze={analyzeHere}
+                controls={controls}
                 graph={<EvalGraph evals={review.evals} cur={ply} marks={marks} onPick={(p) => p !== ply && jump(p)} />}
               />
             ))}

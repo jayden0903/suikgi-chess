@@ -906,27 +906,6 @@ textarea.input {
 .panel-sec:last-child {
   border-bottom: 0;
 }
-.opponent {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.opponent .bubble {
-  flex: 1;
-  font-size: 14px;
-  color: var(--ink2);
-}
-.opponent .bubble b {
-  display: block;
-  font-size: 14.5px;
-  color: var(--ink);
-}
-.coach-line {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  font-size: 14px;
-}
 .moves {
   background: var(--panel);
   border-radius: var(--r);
@@ -989,14 +968,6 @@ button.mv:hover {
 .icon-gap {
   width: 16px;
   display: inline-block;
-}
-.tools {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.tools.three {
-  grid-template-columns: 1.4fr 1fr 1fr;
 }
 
 /* 종료 모달 */
@@ -1945,9 +1916,6 @@ button.mv:hover {
   .review-page:has(> .rv-dock) {
     padding-bottom: 8px;
   }
-  .mv-next {
-    display: none !important;
-  }
   .rv-dock > .btn.big {
     min-height: 50px;
   }
@@ -2336,5 +2304,470 @@ a.btn {
 @media (max-width: 860px) {
   .train-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ================= v5 대국 화면 ================= */
+.player {
+  min-height: 44px;
+  padding: 2px 0;
+}
+.player .pn {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.player-name {
+  min-width: 0;
+}
+.player-name > .num {
+  flex: none;
+}
+.pb-say {
+  display: none;
+}
+.clock {
+  font-size: 20px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  min-width: 86px;
+  transition: background 0.2s, color 0.2s;
+}
+.player .medal {
+  transition: box-shadow 0.2s;
+}
+.player.to-move .medal {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--green);
+}
+/* 오른쪽 카드 */
+.play-side {
+  gap: 0;
+}
+.play-card {
+  background: var(--panel);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bot-talk {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+}
+.bot-talk .say {
+  position: relative;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 4px 14px 14px 14px;
+  background: var(--panel2);
+  font-size: 14px;
+  color: var(--ink2);
+}
+.bot-talk .say b {
+  font-size: 13px;
+  color: var(--muted);
+}
+.coach-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: 52px;
+}
+.coach-row.has {
+  animation: fade 0.2s ease;
+}
+.coach-row .cls-icon {
+  margin-top: 1px;
+}
+.coach-txt {
+  flex: 1;
+  min-width: 0;
+}
+.play-card .moves {
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.play-card .moves-head {
+  border-bottom: 0;
+  padding: 10px 14px 4px;
+}
+.play-card .move-list {
+  max-height: none;
+  flex: 1;
+  min-height: 120px;
+  padding-bottom: 6px;
+}
+.move-empty {
+  padding: 6px 14px;
+}
+.actbar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  padding: 4px;
+  gap: 2px;
+}
+.actbar.end {
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 6px;
+  padding: 10px;
+}
+.act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.act svg {
+  width: 23px;
+  height: 23px;
+}
+.act:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+}
+.act:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+}
+.act.on {
+  color: var(--ink);
+}
+.act.on svg {
+  color: var(--green);
+}
+.act:disabled {
+  opacity: 0.35;
+}
+@media (min-width: 861px) {
+  .game.play {
+    align-items: stretch;
+  }
+  .game.play .play-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .play-card {
+    height: 100%;
+  }
+  .play-card .move-list {
+    flex: 1 1 0;
+    overflow-y: auto;
+  }
+}
+.tape .ms-mv {
+  cursor: default;
+}
+
+@media (max-width: 860px) {
+  /* 보드는 화면 끝까지, 스크롤 없이 한 화면에 */
+  .game.play {
+    gap: 0;
+    align-items: stretch;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--tab-h) - 24px);
+  }
+  .game.play .play-side {
+    flex: 1;
+    display: flex;
+  }
+  .game.play .play-card {
+    flex: 1;
+  }
+  .game.play .coach-row {
+    flex: 1;
+  }
+  .game.play .board-col {
+    --board: min(100vw, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--tab-h) - 300px));
+    width: 100vw;
+    margin: -8px -10px 0;
+    gap: 0;
+    align-items: center;
+  }
+  .game.play .board-area {
+    width: var(--board);
+  }
+  .game.play .board {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .game.play .player {
+    width: 100%;
+    padding: 4px 10px;
+    min-height: 48px;
+  }
+  .game.play .player .medal {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .pb-say {
+    display: inline-block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 3px 9px 9px 9px;
+    background: #f1efea;
+    color: #23211e;
+    font-size: 12px;
+    font-weight: 700;
+    animation: fade 0.25s ease;
+  }
+  .game.play .move-strip.tape {
+    width: 100%;
+    margin: 0;
+    padding: 6px 10px;
+    min-height: 36px;
+  }
+  .play-card {
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    margin: 0 -10px;
+  }
+  .coach-row {
+    border-top: 1px solid var(--line);
+    padding: 9px 12px;
+    min-height: 0;
+    font-size: 13.5px;
+  }
+  .coach-row:not(.has) {
+    padding: 8px 12px;
+  }
+  .coach-txt {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .actbar {
+    border-top: 1px solid var(--line);
+    padding: 2px 4px;
+  }
+  .act {
+    min-height: 54px;
+  }
+  .actbar.end {
+    padding: 10px 12px;
+  }
+}
+.tape .ms-mv {
+  background: none;
+  min-height: 24px;
+  padding: 0 5px;
+  font-size: 13.5px;
+}
+.tape .ms-mv.cur {
+  background: var(--panel2);
+  color: var(--ink);
+}
+.tape .ms-mv.cur .ms-no {
+  color: var(--dim);
+  opacity: 1;
+}
+.coach-empty {
+  display: grid;
+  gap: 2px;
+}
+.coach-empty b {
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+.coach-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15.5px;
+  margin-bottom: 1px;
+}
+.coach-h .num {
+  font-weight: 800;
+}
+.coach-txt > span {
+  color: var(--ink2);
+}
+@media (max-width: 860px) {
+  .coach-txt {
+    display: grid;
+    -webkit-line-clamp: unset;
+  }
+  .coach-txt > span,
+  .coach-txt .coach-sub {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* ================= v5 리뷰 화면 ================= */
+.coach-say {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.coach-say .bubble,
+.coach-say > p {
+  flex: 1;
+  background: var(--panel2);
+  border-radius: 4px 14px 14px 14px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mv-head.band {
+  margin: -12px -12px 6px;
+  padding: 12px;
+}
+.mv-head .t {
+  gap: 2px;
+}
+.mv-head .t b {
+  font: 800 18px/1.25 var(--num);
+}
+.mv-head .t b span {
+  font-family: var(--font);
+  font-size: 16px;
+  margin-left: 4px;
+}
+.mv-head .ev {
+  background: rgba(0, 0, 0, 0.28);
+}
+.rv-controls {
+  grid-template-columns: 1fr 1fr 2.4fr 1fr 1fr;
+}
+.rv-controls .btn.play {
+  font-weight: 800;
+  font-size: 15.5px;
+  gap: 6px;
+}
+.sum-acc {
+  font-size: 30px;
+  min-width: 100px;
+  padding: 11px 14px;
+  border-radius: 12px;
+}
+.rv-game .player.slim {
+  min-height: 30px;
+}
+.rv-game .player.slim .player-name {
+  font-size: 14px;
+}
+
+@media (max-width: 860px) {
+  body.immersive .rail {
+    display: none;
+  }
+  body.immersive .main {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+  }
+  .rv-game .rv-dock {
+    bottom: calc(env(safe-area-inset-bottom) + 6px);
+  }
+  /* 수별: 보드는 고정, 코치 설명만 스크롤 */
+  .rv-game.is-moves {
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    gap: 0;
+  }
+  .rv-game.is-moves > .game {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+  }
+  .rv-game.is-moves .game.has-evalbar .board-col {
+    --board: min(calc(100vw - 14px), calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 390px));
+    width: auto;
+    flex: none;
+    margin: 0 -10px;
+    gap: 0;
+    align-items: center;
+  }
+  .rv-game.is-moves .board-area {
+    gap: 2px;
+  }
+  .rv-game.is-moves .board {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rv-game.is-moves .player.slim,
+  .rv-game.is-moves .line-banner {
+    align-self: stretch;
+    padding: 0 10px;
+  }
+  .rv-game.is-moves .line-banner {
+    margin: 0 6px 4px;
+  }
+  .rv-game.is-moves .move-strip {
+    align-self: stretch;
+    padding: 6px 10px;
+  }
+  .rv-game.is-moves .side {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -10px;
+    gap: 0;
+    border-top: 1px solid var(--line);
+  }
+  .rv-game.is-moves .side .rv-panel {
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .rv-game.is-moves .rv-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rv-game.is-moves .rv-actions::-webkit-scrollbar {
+    display: none;
+  }
+  .rv-game.is-moves .rv-actions .btn {
+    flex: none;
+  }
+  .rv-game.is-moves .rv-dock {
+    position: static;
+    margin: 0 -10px -8px;
+    border-radius: 0;
+    padding: 6px 10px 8px;
+    background: var(--rail);
+    box-shadow: none;
+    border-top: 1px solid var(--line);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  /* 리포트: 보드 없이 결과지 한 장 */
+  .rv-game.is-report .board-col {
+    display: none;
   }
 }

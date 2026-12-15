@@ -40,21 +40,29 @@ export default function PlayerBar(props: {
   clockMs?: number | null;
   active?: boolean;
   thinking?: boolean;
+  /** 봇이 한 말(폰에서는 이름 옆 말풍선) */
+  speech?: string;
 }) {
   const { list, opp, adv } = useMemo(() => captured(props.fen, props.color), [props.fen, props.color]);
   return (
-    <div className="player">
+    <div className={'player' + (props.active ? ' to-move' : '')}>
       <Avatar spec={props.avatar} size={38} />
       <div className="player-info">
         <div className="player-name">
-          {props.name}
+          <span className="pn">{props.name}</span>
           {props.rating && <span className="num">{props.rating}</span>}
-          {props.thinking && (
+          {props.thinking ? (
             <span className="dots" aria-label="생각 중">
               <i />
               <i />
               <i />
             </span>
+          ) : (
+            props.speech && (
+              <span className="pb-say" key={props.speech}>
+                {props.speech}
+              </span>
+            )
           )}
         </div>
         <div className="captured">
@@ -64,9 +72,7 @@ export default function PlayerBar(props: {
           {adv > 0 && <span className="adv">+{adv}</span>}
         </div>
       </div>
-      {props.clockMs != null && (
-        <div className={'clock' + (props.active ? ' running' : '') + (props.clockMs < 20_000 ? ' low' : '')}>{fmtClock(props.clockMs)}</div>
-      )}
+      {props.clockMs != null && <div className={'clock' + (props.active ? ' running' : '') + (props.clockMs < 20_000 ? ' low' : '')}>{fmtClock(props.clockMs)}</div>}
     </div>
   );
 }
