@@ -76,7 +76,7 @@ export default function Summary(p: {
           <p className="small">{review.summary}</p>
           {review.opening && <p className="tiny muted" style={{ marginTop: 4 }}>{review.opening}</p>}
         </div>
-        <button className="btn primary next-btn" onClick={p.onStart}>
+        <button className="btn primary next-btn desk-only" onClick={p.onStart}>
           <IconPlayFill size={16} /> 리뷰 시작
         </button>
       </div>

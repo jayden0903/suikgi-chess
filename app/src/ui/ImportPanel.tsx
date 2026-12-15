@@ -14,7 +14,13 @@ interface CcGame {
   black: { username: string; rating: number; result: string };
 }
 
-const TIME_KO: Record<string, string> = { bullet: '불릿', blitz: '블리츠', rapid: '래피드', daily: '데일리', classical: '클래식' };
+const TIME_KO: Record<string, string> = {
+  bullet: '불릿',
+  blitz: '블리츠',
+  rapid: '래피드',
+  daily: '데일리',
+  classical: '클래식',
+};
 
 function ccResult(g: CcGame): Result {
   if (g.white.result === 'win') return '1-0';
@@ -26,6 +32,7 @@ export default function ImportPanel() {
   const nav = useNav();
   const settings = useSettings();
   const [pgn, setPgn] = useState('');
+  const [src, setSrc] = useState<'cc' | 'pgn'>('cc');
   const [err, setErr] = useState('');
   const [user, setUser] = useState(settings.chesscomUser);
   const [loading, setLoading] = useState(false);
@@ -123,57 +130,68 @@ export default function ImportPanel() {
   // 내 색은 실제로 불러온 아이디 기준(입력칸을 고쳐도 바뀌지 않게)
   const me = fetchedUser;
   return (
-    <div className="stack">
-      <div className="card">
-        <h3>chess.com에서 불러오기</h3>
-        <p className="muted small">공개 게임을 chess.com 공개 API에서 바로 가져와요. 로그인은 필요 없어요.</p>
-        <div className="row" style={{ marginTop: 10 }}>
-          <input
-            className="input"
-            id="cc-user"
-            placeholder="chess.com 아이디"
-            value={user}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            onChange={(e) => setUser(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && void fetchChesscom()}
-          />
-          <button className="btn primary" onClick={fetchChesscom} disabled={loading || !user.trim()}>
-            {loading ? '불러오는 중…' : '불러오기'}
+    <div className="card stack import-card">
+      <div className="row between">
+        <h3 style={{ margin: 0 }}>게임 불러오기</h3>
+        <div className="seg">
+          <button className={src === 'cc' ? 'on' : ''} onClick={() => setSrc('cc')}>
+            chess.com
+          </button>
+          <button className={src === 'pgn' ? 'on' : ''} onClick={() => setSrc('pgn')}>
+            PGN
           </button>
         </div>
-        {games && (
-          <div className="cc-list">
-            {games.length === 0 && <p className="muted small">최근 게임이 없어요.</p>}
-            {games.map((g) => {
-              const mine: Color = g.black.username.toLowerCase() === me ? 'b' : 'w';
-              const o = outcome({ result: ccResult(g), userColor: mine });
-              return (
-                <button key={g.url} className="grow" onClick={() => g.pgn && void importPgn(g.pgn, 'chesscom', mine, g.url)}>
-                  <span className={'res ' + o}>{o === 'win' ? '승' : o === 'loss' ? '패' : '½'}</span>
-                  <span className="grow-main">
-                    <span className="grow-title">
-                      {g.white.username} <span className="muted num">{g.white.rating}</span> vs {g.black.username}{' '}
-                      <span className="muted num">{g.black.rating}</span>
-                    </span>
-                    <span className="grow-meta">
-                      {TIME_KO[g.time_class] ?? g.time_class} · {new Date(g.end_time * 1000).toLocaleDateString('ko-KR')}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+      </div>
+      {src === 'cc' ? (
+        <>
+          <p className="muted small">아이디만 넣으면 공개된 최근 게임을 가져와요. 로그인은 필요 없어요.</p>
+          <div className="row">
+            <input
+              className="input"
+              id="cc-user"
+              placeholder="chess.com 아이디"
+              value={user}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setUser(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void fetchChesscom()}
+            />
+            <button className="btn primary" onClick={fetchChesscom} disabled={loading || !user.trim()}>
+              {loading ? '불러오는 중…' : '불러오기'}
+            </button>
           </div>
-        )}
-      </div>
-      <div className="card stack">
-        <h3 style={{ margin: 0 }}>PGN 붙여넣기</h3>
-        <textarea className="input" id="pgn-input" placeholder={'[White "..."]\n\n1. e4 e5 2. Nf3 Nc6 ...'} value={pgn} onChange={(e) => setPgn(e.target.value)} />
-        <button className="btn primary" disabled={!pgn.trim()} onClick={() => void importPgn(pgn, 'pgn')}>
-          리뷰하기
-        </button>
-      </div>
+          {games && (
+            <div className="cc-list">
+              {games.length === 0 && <p className="muted small">최근 게임이 없어요.</p>}
+              {games.map((g) => {
+                const mine: Color = g.black.username.toLowerCase() === me ? 'b' : 'w';
+                const o = outcome({ result: ccResult(g), userColor: mine });
+                return (
+                  <button key={g.url} className="grow" onClick={() => g.pgn && void importPgn(g.pgn, 'chesscom', mine, g.url)}>
+                    <span className={'res ' + o}>{o === 'win' ? '승' : o === 'loss' ? '패' : '½'}</span>
+                    <span className="grow-main">
+                      <span className="grow-title">
+                        {g.white.username} <span className="muted num">{g.white.rating}</span> vs {g.black.username} <span className="muted num">{g.black.rating}</span>
+                      </span>
+                      <span className="grow-meta">
+                        {TIME_KO[g.time_class] ?? g.time_class} · {new Date(g.end_time * 1000).toLocaleDateString('ko-KR')}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <textarea className="input" id="pgn-input" placeholder={'[White "..."]\n\n1. e4 e5 2. Nf3 Nc6 ...'} value={pgn} onChange={(e) => setPgn(e.target.value)} />
+          <button className="btn primary" disabled={!pgn.trim()} onClick={() => void importPgn(pgn, 'pgn')}>
+            리뷰하기
+          </button>
+        </>
+      )}
       {err && <div className="error">{err}</div>}
     </div>
   );

@@ -185,7 +185,7 @@ export default function MovesPanel(p: {
           </div>
         )}
         {mode.kind !== 'retry' && (
-          <button className="btn primary next-btn" onClick={p.onNext}>
+          <button className="btn primary next-btn mv-next" onClick={p.onNext}>
             {p.playing ? (
               <>
                 <IconPause size={18} /> 멈춤

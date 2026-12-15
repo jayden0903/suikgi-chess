@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { deleteGame, listGames, type GameRecord } from '../store/db';
+import { listGames, type GameRecord } from '../store/db';
 import { useNav } from '../nav';
-import GameRow from './review/GameRow';
 import { TAG_INFO } from '../review/types';
-import ImportPanel from '../ui/ImportPanel';
 import { computeStats, PHASE_KO, type PhaseKey } from '../stats/computeStats';
-import { IconImport } from '../ui/icons';
+import { IconSettings } from '../ui/icons';
 import { getTactics, type TacticsState } from '../store/tactics';
 import { getLearn, type LearnState } from '../store/learn';
 import { LESSONS } from '../learn/lessons';
 import { STUDY_OPENINGS } from '../learn/openings';
 
-export default function HistoryScreen() {
+export default function HistoryScreen({ onSettings }: { onSettings: () => void }) {
   const nav = useNav();
   const [games, setGames] = useState<GameRecord[] | null>(null);
-  const [showImport, setShowImport] = useState(false);
   const [tac, setTac] = useState<TacticsState | null>(null);
   const [learn, setLearn] = useState<LearnState | null>(null);
   useEffect(() => {
@@ -27,16 +24,14 @@ export default function HistoryScreen() {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">기록과 성장</h1>
-          <p className="page-sub">리뷰한 게임이 쌓일수록 약점과 훈련 계획이 정확해져요.</p>
+      <header className="rv-head">
+        <div className="rv-title">
+          <h1>내 기록</h1>
         </div>
-        <button className="btn" onClick={() => setShowImport((v) => !v)}>
-          <IconImport size={18} /> {showImport ? '닫기' : '게임 불러오기'}
+        <button className="icon-btn" onClick={onSettings} aria-label="설정" title="설정">
+          <IconSettings size={22} />
         </button>
-      </div>
-      {showImport && <ImportPanel />}
+      </header>
 
       <TrainingCard tac={tac} learn={learn} />
 
@@ -59,7 +54,7 @@ export default function HistoryScreen() {
           </div>
           <div className="card">
             <div className="stat-label">최근 10게임 정확도</div>
-            <div className="stat-val">{s.recentAcc.toFixed(1)}</div>
+            <div className="stat-val">{s.accSeries.length ? s.recentAcc.toFixed(1) : '–'}</div>
             {s.trend === null ? (
               <div className="muted small">11게임부터 추세를 비교해요</div>
             ) : (
@@ -149,21 +144,11 @@ export default function HistoryScreen() {
         </div>
       )}
 
-      <h2 className="section-title">모든 게임 · {games.length}</h2>
-      <div className="glist">
-        {games.map((g) => (
-          <GameRow
-            key={g.id}
-            g={g}
-            onOpen={() => nav.go('review', { gameId: g.id })}
-            onDelete={async () => {
-              if (!confirm('이 게임과 리뷰, 관련 퍼즐을 삭제할까요?')) return;
-              await deleteGame(g.id);
-              setGames(await listGames());
-            }}
-          />
-        ))}
-      </div>
+      {games.length > 0 && (
+        <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => nav.go('review', { gameId: null })}>
+          내 게임 {games.length}개 보기
+        </button>
+      )}
     </div>
   );
 }

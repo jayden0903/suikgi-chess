@@ -263,6 +263,11 @@ function SetupView({ onStart }: { onStart: ReturnType<typeof useBotGame>['start'
 
   return (
     <div className="setup">
+      <header className="rv-head mob-only">
+        <div className="rv-title">
+          <h1>봇과 대국</h1>
+        </div>
+      </header>
       <div className="setup-preview" aria-hidden>
         <Board fen={startFen} orientation={color === 'b' ? 'b' : 'w'} />
       </div>
@@ -274,6 +279,7 @@ function SetupView({ onStart }: { onStart: ReturnType<typeof useBotGame>['start'
               {bot.name}
               <span className="elo">{bot.id === 'engine' ? '최강' : bot.elo}</span>
             </h1>
+            <p className="hero-say">{bot.talk.start[0]}</p>
             <p>{bot.desc}</p>
           </div>
         </div>

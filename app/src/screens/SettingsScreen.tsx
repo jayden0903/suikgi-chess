@@ -3,9 +3,9 @@ import { useRef, useState } from 'react';
 import { BOARD_THEMES, DEPTH_LABEL, updateSettings, useSettings, type BoardTheme, type Depth } from '../store/settings';
 import { clearAll, exportAll, importAll } from '../store/db';
 import { localDate } from '../play/useBotGame';
-import { IconDownload, IconImport, IconShare, IconTrash } from '../ui/icons';
+import { IconDownload, IconImport, IconPrev, IconShare, IconTrash } from '../ui/icons';
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ onBack }: { onBack: () => void }) {
   const s = useSettings();
   const [msg, setMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,9 +31,14 @@ export default function SettingsScreen() {
 
   return (
     <div className="page" style={{ maxWidth: 760 }}>
-      <div className="page-head">
-        <h1 className="page-title">설정</h1>
-      </div>
+      <header className="rv-head">
+        <button className="icon-btn" onClick={onBack} aria-label="내 기록으로 돌아가기">
+          <IconPrev size={22} />
+        </button>
+        <div className="rv-title">
+          <h1>설정</h1>
+        </div>
+      </header>
 
       {!standalone && (
         <div className="card">

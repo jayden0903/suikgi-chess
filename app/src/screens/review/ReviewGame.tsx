@@ -362,11 +362,9 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
           <IconPrev size={22} />
         </button>
         <div className="rv-title">
-          <b>
-            {rec.white} <span className="dim">vs</span> {rec.black}
-          </b>
+          <b>게임 리뷰</b>
           <span className="muted tiny">
-            {review?.opening ?? (progress ? '분석 중…' : '')}
+            {rec.white} vs {rec.black}
             {rec.result !== '*' ? ` · ${rec.result}` : ''}
           </span>
         </div>
@@ -490,7 +488,15 @@ export default function ReviewGame({ gameId, initialPly }: { gameId: string; ini
             ))}
         </aside>
       </div>
-      <div className="mob-only rv-dock">{controls}</div>
+      <div className="mob-only rv-dock">
+        {review && view === 'summary' ? (
+          <button className="btn primary big" onClick={showMoves}>
+            <IconPlayFill size={18} /> 리뷰 시작
+          </button>
+        ) : (
+          controls
+        )}
+      </div>
     </div>
   );
 }

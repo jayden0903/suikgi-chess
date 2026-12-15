@@ -298,7 +298,7 @@ export default function TacticsPuzzles() {
               )
             )}
           </div>
-          <button className="btn primary next-btn" onClick={skipOrNext} disabled={!all || !st}>
+          <button className={'btn next-btn' + (done ? ' primary' : ' quiet')} onClick={skipOrNext} disabled={!all || !st}>
             {done ? (
               <>
                 다음 퍼즐 <IconPlayFill size={16} />

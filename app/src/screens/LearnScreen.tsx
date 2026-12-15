@@ -42,10 +42,7 @@ export default function LearnScreen() {
     <div className="review-page">
       <header className="rv-head">
         <div className="rv-title">
-          <b>학습</b>
-          <span className="muted tiny">
-            {tab === 'lessons' ? `강의 ${doneCount}/${LESSONS.length} 완료` : `오프닝 ${STUDY_OPENINGS.length}개 · 수순을 외워 두기`}
-          </span>
+          <h1>학습</h1>
         </div>
         <div className="seg">
           <button className={tab === 'lessons' ? 'on' : ''} onClick={() => setTab('lessons')}>
@@ -71,17 +68,22 @@ export default function LearnScreen() {
           )}
           {LESSON_CATS.map((cat) => (
             <section key={cat} className="learn-sec">
-              <h3>{cat}</h3>
+              <h3>
+                {cat}
+                <span className="num"> · {LESSONS.filter((l) => l.cat === cat && state.lessons[l.id]?.done).length}/{LESSONS.filter((l) => l.cat === cat).length}</span>
+              </h3>
               <div className="learn-grid">
                 {LESSONS.filter((l) => l.cat === cat).map((l) => {
                   const done = state.lessons[l.id]?.done;
+                  const no = LESSONS.indexOf(l) + 1;
                   return (
                     <button key={l.id} className={'learn-item' + (done ? ' done' : '')} onClick={() => setView({ kind: 'lesson', id: l.id })}>
-                      <span className="learn-mark">{done ? <IconCheck size={16} /> : l.steps.length}</span>
+                      <span className="learn-mark">{done ? <IconCheck size={16} /> : no}</span>
                       <span className="learn-txt">
                         <b>{l.title}</b>
                         <span className="tiny muted">{l.summary}</span>
                       </span>
+                      <span className="tiny dim num">{l.steps.length}단계</span>
                     </button>
                   );
                 })}

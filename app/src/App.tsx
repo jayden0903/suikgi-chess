@@ -8,7 +8,7 @@ import PuzzleScreen from './screens/PuzzleScreen';
 import LearnScreen from './screens/LearnScreen';
 import { engine } from './engine/stockfish';
 import { installAudioUnlock } from './chess/sound';
-import { IconAnalysis, IconBook, IconPlay, IconPuzzle, IconReview, IconStats } from './ui/icons';
+import { IconBook, IconPlay, IconPuzzle, IconReview, IconUser } from './ui/icons';
 import { Toaster } from './ui/toast';
 import { useUpdateReady } from './pwa';
 import WhatsNew from './ui/WhatsNew';
@@ -18,8 +18,7 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<{ size?: number }> }[]
   { id: 'puzzles', label: '퍼즐', Icon: IconPuzzle },
   { id: 'learn', label: '학습', Icon: IconBook },
   { id: 'review', label: '리뷰', Icon: IconReview },
-  { id: 'analysis', label: '분석', Icon: IconAnalysis },
-  { id: 'more', label: '기록', Icon: IconStats },
+  { id: 'more', label: '나', Icon: IconUser },
 ];
 
 export default function App() {
@@ -37,7 +36,8 @@ export default function App() {
 
   const go = useCallback<Nav['go']>((t, opts) => {
     setTab(t);
-    if (t === 'review') {
+    // 옵션 없이 리뷰로 돌아오면 보던 게임을 그대로 보여줌(분석 보드 → 뒤로)
+    if (t === 'review' && opts) {
       setGameId(opts?.gameId ?? null);
       setInitialPly(opts?.ply ?? null);
     }
@@ -70,17 +70,23 @@ export default function App() {
           <button className="logo" onClick={() => go('play')} aria-label="수읽기 홈">
             <img src={`${import.meta.env.BASE_URL}icons/favicon.svg`} alt="" />
           </button>
-          {TABS.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              className={'tab' + (tab === id ? ' on' : '')}
-              aria-current={tab === id ? 'page' : undefined}
-              onClick={() => (id === 'review' ? go('review', { gameId: tab === 'review' ? null : gameId }) : go(id))}
-            >
-              <Icon size={24} />
-              {label}
-            </button>
-          ))}
+          {TABS.map(({ id, label, Icon }) => {
+            // 분석 보드는 리뷰 탭 안의 도구
+            const on = tab === id || (id === 'review' && tab === 'analysis');
+            return (
+              <button
+                key={id}
+                className={'tab' + (on ? ' on' : '')}
+                aria-current={on ? 'page' : undefined}
+                onClick={() => (id === 'review' ? go('review', { gameId: tab === 'review' ? null : gameId }) : go(id))}
+              >
+                <span className="tab-ico">
+                  <Icon size={23} />
+                </span>
+                {label}
+              </button>
+            );
+          })}
         </nav>
         <main className="main">
           {/* 대국은 탭을 옮겨도 이어지도록 항상 마운트(숨긴 동안 시계는 멈춤) */}

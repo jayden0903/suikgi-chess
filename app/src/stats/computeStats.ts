@@ -22,8 +22,8 @@ export function computeStats(games: GameRecord[]) {
     else if (won(g)) wins++;
     else if (g.result !== '*') losses++;
   }
-  // 내가 한 수도 안 둔 게임(정확도 0)은 정확도 통계에서 제외
-  const accs = rev.filter((g) => (g.summary!.userMoves ?? 30) > 0).map((g) => g.summary!.accuracy);
+  // 몇 수 만에 끝난 게임의 정확도(대개 100)는 추세를 왜곡하므로 8수 이상만
+  const accs = rev.filter((g) => (g.summary!.userMoves ?? 30) >= 8).map((g) => g.summary!.accuracy);
   const recent = accs.slice(-10);
   const prev = accs.slice(-20, -10);
   const recentAcc = avg(recent);

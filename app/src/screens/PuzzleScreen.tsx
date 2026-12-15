@@ -11,8 +11,7 @@ export default function PuzzleScreen() {
     <div className="review-page">
       <header className="rv-head">
         <div className="rv-title">
-          <b>퍼즐</b>
-          <span className="muted tiny">{view === 'rated' ? 'Lichess 퍼즐 DB에서 고른 4,300여 문제' : view === 'rush' ? '3분 · 3번 틀리면 끝' : '리뷰에서 나온 내 실수 장면'}</span>
+          <h1>퍼즐</h1>
         </div>
         <div className="seg">
           <button className={view === 'rated' ? 'on' : ''} onClick={() => setView('rated')}>

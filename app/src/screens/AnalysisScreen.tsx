@@ -217,6 +217,9 @@ export default function AnalysisScreen({ active }: { active: boolean }) {
   return (
     <div className="review-page">
       <header className="rv-head">
+        <button className="icon-btn" onClick={() => nav.go('review')} aria-label="리뷰로 돌아가기">
+          <IconPrev size={22} />
+        </button>
         <div className="rv-title">
           <b>분석 보드</b>
           <span className="muted tiny">{opening ?? (idx === 0 && start === START ? '시작 포지션' : '자유 분석')}</span>

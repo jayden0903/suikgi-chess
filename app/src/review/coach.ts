@@ -191,6 +191,7 @@ export function summarize(moves: MoveReview[], white: SideSummary, black: SideSu
   const acc = `정확도 백 ${white.accuracy.toFixed(1)} · 흑 ${black.accuracy.toFixed(1)}.`;
   const how = termination && termination !== 'Normal' && !/won|drawn|abandon/i.test(termination) ? `${josa(termination, '으로로')} ` : '';
   const res = result === '1-0' ? ` ${how}백 승.` : result === '0-1' ? ` ${how}흑 승.` : result === '1/2-1/2' ? ` ${how}무승부.` : '';
+  if ((!worst || worst.loss < 0.1) && moves.length < 16) return `${Math.ceil(moves.length / 2)}수 만에 끝난 짧은 게임이라 평가할 장면이 많지 않습니다.${res}`;
   if (!worst || worst.loss < 0.1) {
     // 큰 실수 한 번 없이도 작은 부정확한 수가 쌓여 진 경우
     const loser: Color | null = result === '1-0' ? 'b' : result === '0-1' ? 'w' : null;
@@ -315,7 +316,14 @@ export function buildLessons(moves: MoveReview[], user: Color, side: SideSummary
       plies: positional.map((m) => m.ply),
       action: 'review',
     });
-  if (cands.length === 0) {
+  if (cands.length === 0 && mine.length < 8) {
+    add(10, {
+      title: '끝까지 둬 보세요',
+      body: `이번 게임은 내 수가 ${mine.length}수뿐이라 배울 점을 찾기 어려워요. 끝까지 두면 실수 분석과 훈련 계획이 더 정확해져요.`,
+      plies: [],
+      action: 'bot',
+    });
+  } else if (cands.length === 0) {
     add(10, {
       title: '훌륭한 게임!',
       body:

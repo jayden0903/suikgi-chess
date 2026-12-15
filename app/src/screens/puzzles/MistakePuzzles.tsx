@@ -126,20 +126,14 @@ export default function MistakePuzzles() {
   if (!cur)
     return (
       <div className="page">
-        <div className="page-head">
-          <div>
-            <h1 className="page-title">내 실수 퍼즐</h1>
-            <p className="page-sub">리뷰에서 나온 실수·블런더·놓침 장면이 자동으로 퍼즐이 돼요.</p>
-          </div>
-        </div>
         <div className="card empty">
-          <h3>아직 퍼즐이 없어요</h3>
-          <p className="muted">봇과 대국하거나 chess.com 게임을 불러와 리뷰하면 여기에 쌓여요.</p>
+          <h3>아직 내 실수 퍼즐이 없어요</h3>
+          <p className="muted">게임을 리뷰하면 내가 둔 실수·블런더·놓침 장면이 자동으로 퍼즐이 돼요.</p>
           <div className="row">
             <button className="btn primary" onClick={() => nav.go('play')}>
               봇과 대국
             </button>
-            <button className="btn" onClick={() => nav.go('review')}>
+            <button className="btn" onClick={() => nav.go('review', { gameId: null })}>
               게임 불러오기
             </button>
           </div>
